@@ -85,7 +85,7 @@ const X_AXIS_LABELS = [
 
 const X_GRID_LINES = [100 / 3, 200 / 3]
 
-const Y_AXIS_WIDTH = 60
+const Y_AXIS_WIDTH = 72
 
 function DualSpeedChart({
   rxData,
@@ -153,13 +153,14 @@ function DualSpeedChart({
             <Typography
               key={tick.y}
               variant="caption"
-              color="text.disabled"
+              color="text.secondary"
               sx={{
                 position: 'absolute',
                 right: 6,
                 top: `${tick.y}%`,
                 transform: 'translateY(-50%)',
-                fontSize: '0.58rem',
+                fontSize: '0.68rem',
+                fontWeight: 600,
                 lineHeight: 1,
                 whiteSpace: 'nowrap',
                 fontVariantNumeric: 'tabular-nums',
@@ -241,15 +242,15 @@ function DualSpeedChart({
           position: 'relative',
           ml: `${Y_AXIS_WIDTH}px`,
           mt: 0.25,
-          flex: '0 0 12px',
-          height: 12,
+          flex: '0 0 14px',
+          height: 14,
         }}
       >
         {X_AXIS_LABELS.map((item) => (
           <Typography
             key={item.label}
             variant="caption"
-            color="text.disabled"
+            color="text.secondary"
             sx={{
               position: 'absolute',
               left: `${item.x}%`,
@@ -258,7 +259,8 @@ function DualSpeedChart({
                 : item.align === 'right'
                   ? 'translateX(-100%)'
                   : 'none',
-              fontSize: '0.56rem',
+              fontSize: '0.68rem',
+              fontWeight: 600,
               lineHeight: 1,
               whiteSpace: 'nowrap',
             }}
@@ -285,49 +287,50 @@ function SpeedStat({
   const speed = splitSpeed(bytesPerSec)
 
   return (
-    <Box sx={{ minWidth: 0 }}>
-      <Box display="flex" alignItems="center" gap={0.4} sx={{ mb: 0.1 }}>
-        <Box
-          sx={{
-            width: 16,
-            height: 16,
-            borderRadius: '50%',
-            display: 'grid',
-            placeItems: 'center',
-            color,
-            bgcolor: alpha(color, 0.14),
-            flex: '0 0 auto',
-            '& .MuiSvgIcon-root': { fontSize: 11 },
-          }}
-        >
-          {icon}
-        </Box>
-        <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.66rem', lineHeight: 1 }}>
-          {label}
-        </Typography>
+    // 单行布局：图标 + 名称 + 速率数值 + 单位（数值在名称右侧）
+    <Box display="flex" alignItems="center" gap={0.5} sx={{ minWidth: 0, whiteSpace: 'nowrap' }}>
+      <Box
+        sx={{
+          width: 16,
+          height: 16,
+          borderRadius: '50%',
+          display: 'grid',
+          placeItems: 'center',
+          color,
+          bgcolor: alpha(color, 0.14),
+          flex: '0 0 auto',
+          '& .MuiSvgIcon-root': { fontSize: 11 },
+        }}
+      >
+        {icon}
       </Box>
-      <Box display="flex" alignItems="baseline" gap={0.3} sx={{ minWidth: 0, pl: 0.1 }}>
-        <Typography
-          variant="body2"
-          sx={{
-            color,
-            fontWeight: 700,
-            fontSize: '0.95rem',
-            lineHeight: 1.1,
-            fontVariantNumeric: 'tabular-nums',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          {speed.value}
-        </Typography>
-        <Typography
-          variant="caption"
-          color="text.secondary"
-          sx={{ fontSize: '0.6rem', fontWeight: 600, whiteSpace: 'nowrap' }}
-        >
-          {speed.unit}
-        </Typography>
-      </Box>
+      <Typography
+        variant="caption"
+        color="text.secondary"
+        sx={{ fontSize: '0.68rem', lineHeight: 1, flexShrink: 0 }}
+      >
+        {label}
+      </Typography>
+      <Typography
+        variant="body2"
+        sx={{
+          color,
+          fontWeight: 700,
+          fontSize: '0.92rem',
+          lineHeight: 1,
+          fontVariantNumeric: 'tabular-nums',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {speed.value}
+      </Typography>
+      <Typography
+        variant="caption"
+        color="text.secondary"
+        sx={{ fontSize: '0.64rem', fontWeight: 600, whiteSpace: 'nowrap', lineHeight: 1 }}
+      >
+        {speed.unit}
+      </Typography>
     </Box>
   )
 }
@@ -472,12 +475,12 @@ export function NetworkSpeed({ systemStats, speedHistory }: NetworkSpeedProps) {
                   {/* 接口名下方：上传在上、下载在下 */}
                   <Box
                     sx={{
-                      flex: '0 0 108px',
+                      flex: '0 0 144px',
                       minWidth: 0,
                       display: 'flex',
                       flexDirection: 'column',
                       justifyContent: 'center',
-                      gap: 0.5,
+                      gap: 0.75,
                     }}
                   >
                     <SpeedStat

@@ -48,6 +48,25 @@ import {
 import { api } from '../api'
 import type { OtaStatusResponse, OtaUploadResponse } from '../api/types'
 
+// 比较语义化版本：candidate > current 返回 true
+const isVersionNewer = (candidate: string, current: string) => {
+  const parse = (value: string) => value.split('.').map((part) => {
+    const parsed = parseInt(part, 10)
+    return Number.isFinite(parsed) ? parsed : 0
+  })
+  const candidateParts = parse(candidate)
+  const currentParts = parse(current)
+  const length = Math.max(candidateParts.length, currentParts.length)
+
+  for (let index = 0; index < length; index += 1) {
+    const next = candidateParts[index] ?? 0
+    const prev = currentParts[index] ?? 0
+    if (next > prev) return true
+    if (next < prev) return false
+  }
+  return false
+}
+
 export default function OtaUpdate() {
   const [loading, setLoading] = useState(true)
   const [uploading, setUploading] = useState(false)
@@ -60,6 +79,13 @@ export default function OtaUpdate() {
   const [confirmDialog, setConfirmDialog] = useState<'apply' | 'cancel' | null>(null)
   
   const fileInputRef = useRef<HTMLInputElement>(null)
+
+  // 后端二进制沿用 3.3.4，OTA 页面的"当前版本"应显示前端随包更新的版本号
+  const displayVersion = __APP_VERSION__
+  const displayCommit = __GIT_COMMIT__ || status?.current_commit || 'N/A'
+  const uploadedIsNewer = uploadResult
+    ? isVersionNewer(uploadResult.meta.version, displayVersion)
+    : false
 
   const loadStatus = useCallback(async () => {
     try {
@@ -220,13 +246,13 @@ export default function OtaUpdate() {
                   <TableRow>
                     <TableCell component="th" sx={{ width: 150 }}>版本号</TableCell>
                     <TableCell>
-                      <Chip label={status?.current_version || 'N/A'} color="primary" size="small" />
+                      <Chip label={displayVersion} color="primary" size="small" />
                     </TableCell>
                   </TableRow>
                   <TableRow>
                     <TableCell component="th">Commit</TableCell>
                     <TableCell sx={{ fontFamily: 'monospace' }}>
-                      {status?.current_commit || 'N/A'}
+                      {displayCommit}
                     </TableCell>
                   </TableRow>
                 </TableBody>
@@ -361,7 +387,7 @@ export default function OtaUpdate() {
                       <TableCell component="th" sx={{ width: 180 }}>版本号</TableCell>
                       <TableCell>{uploadResult.meta.version}</TableCell>
                       <TableCell align="right">
-                        {uploadResult.validation.is_newer ? (
+                        {uploadedIsNewer ? (
                           <Chip label="新版本" color="success" size="small" />
                         ) : (
                           <Chip label="旧版本或相同" color="warning" size="small" />
