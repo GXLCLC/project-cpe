@@ -54,21 +54,31 @@ interface DashboardLayoutContextType {
   resetLayout: () => void
 }
 
-const DASHBOARD_LAYOUT_STORAGE_KEY = 'udx710-dashboard-layout-v2'
-const LEGACY_DASHBOARD_LAYOUT_STORAGE_KEY = 'udx710-dashboard-layout-v1'
+const DASHBOARD_LAYOUT_STORAGE_KEY = 'udx710-dashboard-layout-v5'
+const LEGACY_DASHBOARD_LAYOUT_STORAGE_KEYS = [
+  'udx710-dashboard-layout-v4',
+  'udx710-dashboard-layout-v3',
+  'udx710-dashboard-layout-v2',
+  'udx710-dashboard-layout-v1',
+]
 export const DASHBOARD_GRID_COLUMNS = 12
 export const DASHBOARD_GRID_MAX_ROWS = 20
 const TEXT_WIDGET_CONTENT_LIMIT = 120000
 const IMAGE_WIDGET_CONTENT_LIMIT = 8000000
-const SYSTEM_RESOURCES_DEFAULT_SIZE = { w: 3, h: 6 }
+const SYSTEM_RESOURCES_DEFAULT_SIZE = { w: 3, h: 7 }
 const CUSTOM_WIDGET_DEFAULT_SIZE = { w: 2, h: 2 }
 const CUSTOM_WIDGET_MIN_SIZE = { w: 1, h: 1 }
 
+// 对称满铺布局：每一行都恰好占满 12 列
+// 行1: 状态栏 12
+// 行2: 连接状态 3 + SIM 卡信息 3 + 快捷控制 3 + 系统资源 3（向下跨 2 行）
+// 行3: 实时网速 9 + 系统资源 3
+// 行4: 温度监控 12（传感器单行排布）
 export const DEFAULT_DASHBOARD_LAYOUT: DashboardLayoutItem[] = [
   { id: 'status', x: 0, y: 0, w: 12, h: 1, minW: 6, minH: 1 },
-  { id: 'quick', x: 0, y: 1, w: 3, h: 3, minW: 3, minH: 3 },
-  { id: 'connection', x: 3, y: 1, w: 3, h: 3, minW: 3, minH: 3 },
-  { id: 'sim', x: 6, y: 1, w: 3, h: 3, minW: 3, minH: 3 },
+  { id: 'connection', x: 0, y: 1, w: 3, h: 3, minW: 3, minH: 3 },
+  { id: 'sim', x: 3, y: 1, w: 3, h: 3, minW: 3, minH: 3 },
+  { id: 'quick', x: 6, y: 1, w: 3, h: 3, minW: 3, minH: 3 },
   {
     id: 'resources',
     x: 9,
@@ -78,9 +88,82 @@ export const DEFAULT_DASHBOARD_LAYOUT: DashboardLayoutItem[] = [
     minW: SYSTEM_RESOURCES_DEFAULT_SIZE.w,
     minH: SYSTEM_RESOURCES_DEFAULT_SIZE.h,
   },
-  { id: 'speed', x: 0, y: 4, w: 8, h: 5, minW: 5, minH: 5 },
-  { id: 'temperature', x: 8, y: 7, w: 4, h: 3, minW: 3, minH: 3 },
+  { id: 'speed', x: 0, y: 4, w: 9, h: 4, minW: 5, minH: 4 },
+  { id: 'temperature', x: 0, y: 8, w: 12, h: 1, minW: 6, minH: 1 },
 ]
+
+// 历史默认布局坐标，用于自动迁移到当前默认布局
+const LEGACY_DEFAULT_LAYOUTS: Array<Record<string, { x: number; y: number; w: number; h: number }>> = [
+  // v1: 原始非对称布局
+  {
+    status: { x: 0, y: 0, w: 12, h: 1 },
+    quick: { x: 0, y: 1, w: 3, h: 3 },
+    connection: { x: 3, y: 1, w: 3, h: 3 },
+    sim: { x: 6, y: 1, w: 3, h: 3 },
+    resources: { x: 9, y: 1, w: 3, h: 6 },
+    speed: { x: 0, y: 4, w: 8, h: 5 },
+    temperature: { x: 8, y: 7, w: 4, h: 3 },
+  },
+  // v3: 上一版对称布局（温度 9 宽 + 网速 12 宽）
+  {
+    status: { x: 0, y: 0, w: 12, h: 1 },
+    quick: { x: 0, y: 1, w: 3, h: 3 },
+    connection: { x: 3, y: 1, w: 3, h: 3 },
+    sim: { x: 6, y: 1, w: 3, h: 3 },
+    resources: { x: 9, y: 1, w: 3, h: 6 },
+    temperature: { x: 0, y: 4, w: 9, h: 3 },
+    speed: { x: 0, y: 7, w: 12, h: 5 },
+  },
+  // v4: 3.3.5 布局（温度 12 宽 2 行高）
+  {
+    status: { x: 0, y: 0, w: 12, h: 1 },
+    connection: { x: 0, y: 1, w: 3, h: 3 },
+    sim: { x: 3, y: 1, w: 3, h: 3 },
+    quick: { x: 6, y: 1, w: 3, h: 3 },
+    resources: { x: 9, y: 1, w: 3, h: 7 },
+    speed: { x: 0, y: 4, w: 9, h: 4 },
+    temperature: { x: 0, y: 8, w: 12, h: 2 },
+  },
+  // 设备上保存过的旧版布局（温度 12 宽 3 行高）
+  {
+    status: { x: 0, y: 0, w: 12, h: 1 },
+    connection: { x: 0, y: 1, w: 3, h: 3 },
+    sim: { x: 3, y: 1, w: 3, h: 3 },
+    quick: { x: 6, y: 1, w: 3, h: 3 },
+    resources: { x: 9, y: 1, w: 3, h: 8 },
+    speed: { x: 0, y: 4, w: 9, h: 5 },
+    temperature: { x: 0, y: 9, w: 12, h: 3 },
+  },
+]
+
+const matchesLayout = (
+  layout: DashboardLayoutItem[],
+  positions: Record<string, { x: number; y: number; w: number; h: number }>
+) => (
+  Object.entries(positions).every(([id, legacy]) => {
+    const current = layout.find((layoutItem) => layoutItem.id === id)
+    return Boolean(
+      current &&
+      current.x === legacy.x &&
+      current.y === legacy.y &&
+      current.w === legacy.w &&
+      current.h === legacy.h
+    )
+  })
+)
+
+const migrateLegacyDefaultLayout = (layout: DashboardLayoutItem[]): DashboardLayoutItem[] => {
+  const isLegacyDefault = LEGACY_DEFAULT_LAYOUTS.some((positions) => matchesLayout(layout, positions))
+
+  if (!isLegacyDefault) return layout
+
+  return layout.map((item) => {
+    const nextDefault = DEFAULT_DASHBOARD_LAYOUT.find((defaultItem) => defaultItem.id === item.id)
+    return nextDefault
+      ? { ...item, x: nextDefault.x, y: nextDefault.y, w: nextDefault.w, h: nextDefault.h }
+      : item
+  })
+}
 
 const DashboardLayoutContext = createContext<DashboardLayoutContextType | undefined>(undefined)
 
@@ -247,14 +330,19 @@ const readSavedSnapshot = (): DashboardLayoutSnapshot => {
       const parsed = JSON.parse(raw) as Partial<DashboardLayoutSnapshot>
       const widgets = sanitizeWidgets(parsed.widgets)
       return {
-        layout: sanitizeLayout(parsed.layout, widgets),
+        layout: migrateLegacyDefaultLayout(sanitizeLayout(parsed.layout, widgets)),
         widgets,
       }
     }
 
-    const legacyRaw = window.localStorage.getItem(LEGACY_DASHBOARD_LAYOUT_STORAGE_KEY)
-    if (legacyRaw) {
-      return { layout: sanitizeLayout(JSON.parse(legacyRaw) as DashboardLayoutItem[]), widgets: [] }
+    for (const legacyKey of LEGACY_DASHBOARD_LAYOUT_STORAGE_KEYS) {
+      const legacyRaw = window.localStorage.getItem(legacyKey)
+      if (legacyRaw) {
+        return {
+          layout: migrateLegacyDefaultLayout(sanitizeLayout(JSON.parse(legacyRaw) as DashboardLayoutItem[])),
+          widgets: [],
+        }
+      }
     }
 
     return { layout: cloneLayout(DEFAULT_DASHBOARD_LAYOUT), widgets: [] }
@@ -266,16 +354,12 @@ const readSavedSnapshot = (): DashboardLayoutSnapshot => {
 
 const hasLegacyDashboardSnapshot = () => {
   if (typeof window === 'undefined') return false
-  return Boolean(
-    window.localStorage.getItem(DASHBOARD_LAYOUT_STORAGE_KEY) ||
-    window.localStorage.getItem(LEGACY_DASHBOARD_LAYOUT_STORAGE_KEY)
-  )
+  return LEGACY_DASHBOARD_LAYOUT_STORAGE_KEYS.some((key) => Boolean(window.localStorage.getItem(key)))
 }
 
 const removeLegacyDashboardSnapshot = () => {
   if (typeof window === 'undefined') return
-  window.localStorage.removeItem(DASHBOARD_LAYOUT_STORAGE_KEY)
-  window.localStorage.removeItem(LEGACY_DASHBOARD_LAYOUT_STORAGE_KEY)
+  LEGACY_DASHBOARD_LAYOUT_STORAGE_KEYS.forEach((key) => window.localStorage.removeItem(key))
 }
 
 const toPersistedDashboardSnapshot = (
@@ -293,9 +377,11 @@ const parseDeviceDashboardSnapshot = (value: unknown): DashboardLayoutSnapshot |
   if (!Array.isArray(candidate.layout) && !Array.isArray(candidate.widgets)) return null
 
   const widgets = sanitizeWidgets(candidate.widgets)
-  const layout = Array.isArray(candidate.layout)
-    ? sanitizeLayout(candidate.layout as DashboardLayoutItem[], widgets)
-    : sanitizeLayout(undefined, widgets)
+  const layout = migrateLegacyDefaultLayout(
+    Array.isArray(candidate.layout)
+      ? sanitizeLayout(candidate.layout as DashboardLayoutItem[], widgets)
+      : sanitizeLayout(undefined, widgets)
+  )
 
   return { layout, widgets }
 }

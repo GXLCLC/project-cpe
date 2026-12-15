@@ -24,7 +24,7 @@ export function SimCardInfo({ simInfo }: SimCardInfoProps) {
   return (
     <Card sx={{ height: '100%' }}>
       <CardContent>
-        <Box display="flex" alignItems="center" gap={1} mb={2}>
+        <Box display="flex" alignItems="center" gap={1} mb={1.5}>
           <SimCard color="primary" />
           <Typography variant="subtitle2" color="text.secondary">SIM 卡信息</Typography>
           <Chip
@@ -40,7 +40,7 @@ export function SimCardInfo({ simInfo }: SimCardInfoProps) {
             </IconButton>
           </Tooltip>
         </Box>
-        <Stack spacing={1.5}>
+        <Stack spacing={1.25}>
           {/* ICCID */}
           <Box display="flex" justifyContent="space-between" alignItems="center">
             <Typography variant="caption" color="text.secondary">ICCID</Typography>

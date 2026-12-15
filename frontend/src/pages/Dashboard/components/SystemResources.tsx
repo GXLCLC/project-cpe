@@ -10,7 +10,7 @@
  */
 import { Box, Card, CardContent, Typography, Stack, LinearProgress, Chip, Tooltip } from '@mui/material'
 import { useEffect, useRef, useState } from 'react'
-import { Speed, Memory, Storage, Thermostat, Usb, Info } from '@mui/icons-material'
+import { Speed, Memory, Storage, Thermostat, Usb, Info, Schedule } from '@mui/icons-material'
 import { formatBytes, getCpuColor, getMemoryColor, getTempColor } from '../utils'
 import type { SystemStatsResponse } from '@/api/types'
 
@@ -23,6 +23,14 @@ const PROGRESS_SMOOTH_DURATION_MS = 720
 const easeOutCubic = (value: number) => 1 - Math.pow(1 - value, 3)
 
 const clampProgress = (value: number) => Math.min(Math.max(value, 0), 100)
+
+// 格式化为 UTC+8 时间：yyyy-MM-dd HH:mm:ss
+const formatUtc8Time = (date: Date) => {
+  const shifted = new Date(date.getTime() + 8 * 60 * 60 * 1000)
+  const pad = (value: number, length = 2) => String(value).padStart(length, '0')
+  return `${shifted.getUTCFullYear()}-${pad(shifted.getUTCMonth() + 1)}-${pad(shifted.getUTCDate())} ` +
+    `${pad(shifted.getUTCHours())}:${pad(shifted.getUTCMinutes())}:${pad(shifted.getUTCSeconds())}`
+}
 
 function SmoothLinearProgress({
   value,
@@ -106,6 +114,13 @@ function SmoothLinearProgress({
 }
 
 export function SystemResources({ systemStats }: SystemResourcesProps) {
+  const [now, setNow] = useState(() => new Date())
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+
   // 获取主温度
   const getMainTemp = () => {
     if (systemStats?.temperature && systemStats.temperature.length > 0) {
@@ -118,12 +133,53 @@ export function SystemResources({ systemStats }: SystemResourcesProps) {
   const mainTemp = getMainTemp()
 
   return (
-    <Card sx={{ height: '100%' }}>
-      <CardContent>
-        <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-          系统资源
-        </Typography>
-        <Stack spacing={1.5}>
+    <Card sx={{ height: '100%', minHeight: 0 }}>
+      <CardContent
+        sx={{
+          height: '100%',
+          minHeight: 0,
+          boxSizing: 'border-box',
+          display: 'flex',
+          flexDirection: 'column',
+          '&:last-child': { pb: 2 },
+        }}
+      >
+        <Stack spacing={1.25} sx={{ flex: 1, minHeight: 0, justifyContent: 'space-between' }}>
+          <Typography variant="subtitle2" color="text.secondary" sx={{ flex: '0 0 auto' }}>
+            时间
+          </Typography>
+
+          {/* 本地时间 */}
+          <Box display="flex" justifyContent="space-between" alignItems="center" gap={1}>
+            <Box display="flex" alignItems="center" gap={0.5} sx={{ flexShrink: 0 }}>
+              <Schedule fontSize="small" color="action" />
+              <Typography variant="caption" color="text.secondary">本地时间</Typography>
+            </Box>
+            <Typography
+              variant="caption"
+              fontWeight="medium"
+              noWrap
+              sx={{ fontVariantNumeric: 'tabular-nums', fontSize: '0.68rem' }}
+            >
+              {formatUtc8Time(now)}
+            </Typography>
+          </Box>
+
+          {/* 运行时间 */}
+          <Box display="flex" justifyContent="space-between" alignItems="center" gap={1}>
+            <Box display="flex" alignItems="center" gap={0.5} sx={{ flexShrink: 0 }}>
+              <Schedule fontSize="small" color="action" />
+              <Typography variant="caption" color="text.secondary">运行时间</Typography>
+            </Box>
+            <Typography variant="caption" fontWeight="medium" noWrap sx={{ fontVariantNumeric: 'tabular-nums', fontSize: '0.68rem' }}>
+              {systemStats?.uptime?.uptime_formatted || '-'}
+            </Typography>
+          </Box>
+
+          <Typography variant="subtitle2" color="text.secondary" sx={{ flex: '0 0 auto', pt: 0.25 }}>
+            系统资源
+          </Typography>
+
           {/* CPU 负载 */}
           <Box>
             <Box display="flex" justifyContent="space-between" alignItems="center" mb={0.5}>
@@ -154,11 +210,6 @@ export function SystemResources({ systemStats }: SystemResourcesProps) {
               <Box display="flex" alignItems="center" gap={0.5}>
                 <Memory fontSize="small" color="action" />
                 <Typography variant="caption" color="text.secondary">内存</Typography>
-                {systemStats?.memory && (
-                  <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.65rem', ml: 0.5 }}>
-                    已用 {formatBytes(systemStats.memory.used_bytes)} / 可用 {formatBytes(systemStats.memory.available_bytes)} / 缓存 {formatBytes(systemStats.memory.cached_bytes)}
-                  </Typography>
-                )}
               </Box>
               <Typography variant="caption" fontWeight="medium">
                 {systemStats?.memory ? `${systemStats.memory.used_percent.toFixed(0)}%` : '-'}
@@ -170,6 +221,21 @@ export function SystemResources({ systemStats }: SystemResourcesProps) {
               height={4}
               borderRadius={2}
             />
+            {systemStats?.memory && (
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                sx={{
+                  display: 'block',
+                  mt: 0.5,
+                  fontSize: '0.65rem',
+                  lineHeight: 1.4,
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                已用 {formatBytes(systemStats.memory.used_bytes)} / 可用 {formatBytes(systemStats.memory.available_bytes)} / 缓存 {formatBytes(systemStats.memory.cached_bytes)}
+              </Typography>
+            )}
           </Box>
 
           {/* 磁盘空间 */}
@@ -181,11 +247,19 @@ export function SystemResources({ systemStats }: SystemResourcesProps) {
               </Box>
               {systemStats.disk.map((disk, idx) => (
                 <Box key={idx} sx={{ mb: idx < systemStats.disk.length - 1 ? 0.5 : 0 }}>
-                  <Box display="flex" justifyContent="space-between" alignItems="center" mb={0.25}>
-                    <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.65rem' }}>
+                  <Box display="flex" justifyContent="space-between" alignItems="center" mb={0.25} sx={{ minWidth: 0 }}>
+                    <Typography
+                      variant="caption"
+                      color="text.secondary"
+                      noWrap
+                      sx={{ fontSize: '0.65rem', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', mr: 1 }}
+                    >
                       {disk.mount_point}
                     </Typography>
-                    <Typography variant="caption" sx={{ fontSize: '0.65rem' }}>
+                    <Typography
+                      variant="caption"
+                      sx={{ fontSize: '0.65rem', flexShrink: 0, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}
+                    >
                       {formatBytes(disk.used_bytes)} / {formatBytes(disk.total_bytes)} ({disk.used_percent.toFixed(0)}%)
                     </Typography>
                   </Box>
@@ -215,14 +289,6 @@ export function SystemResources({ systemStats }: SystemResourcesProps) {
             ) : (
               <Typography variant="caption">-</Typography>
             )}
-          </Box>
-
-          {/* 运行时间 */}
-          <Box display="flex" justifyContent="space-between" alignItems="center">
-            <Typography variant="caption" color="text.secondary">运行时间</Typography>
-            <Typography variant="caption" fontWeight="medium">
-              {systemStats?.uptime?.uptime_formatted || '-'}
-            </Typography>
           </Box>
 
           {/* USB 模式 */}

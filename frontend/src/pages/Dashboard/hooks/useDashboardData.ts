@@ -25,7 +25,8 @@ import type {
   DashboardWsMessage,
 } from '@/api/types'
 
-// 网速历史记录的最大数据点数
+// 网速趋势窗口：30 秒（按实际推送间隔换算数据点数，默认 1s 间隔为 30 点）
+export const SPEED_TREND_WINDOW_MS = 30000
 export const SPEED_HISTORY_MAX_POINTS = 30
 export const LATENCY_HISTORY_MAX_POINTS = 30
 
@@ -88,23 +89,28 @@ export function useDashboardData(refreshInterval: number, refreshKey: number) {
   const [latencyHistory, setLatencyHistory] = useState<ConnectivityLatencyHistory>({ ipv4: [], ipv6: [] })
   const latencyHistoryRef = useRef<ConnectivityLatencyHistory>({ ipv4: [], ipv6: [] })
 
+  // 按刷新间隔换算 30 秒窗口内的数据点数
+  const speedHistoryLimit = refreshInterval > 0
+    ? Math.max(2, Math.round(SPEED_TREND_WINDOW_MS / refreshInterval))
+    : SPEED_HISTORY_MAX_POINTS
+
   // 更新速度历史记录
   const updateSpeedHistory = useCallback((stats: SystemStatsResponse | null) => {
     if (!stats?.network_speed?.interfaces) return
 
     const newHistory = { ...speedHistoryRef.current }
-    
+
     for (const iface of stats.network_speed.interfaces) {
       const existing = newHistory[iface.interface] || { rx: [], tx: [], totalRx: 0, totalTx: 0 }
-      
+
       const rxHistory = [...existing.rx, iface.rx_bytes_per_sec]
       const txHistory = [...existing.tx, iface.tx_bytes_per_sec]
-      
-      if (rxHistory.length > SPEED_HISTORY_MAX_POINTS) {
+
+      while (rxHistory.length > speedHistoryLimit) {
         rxHistory.shift()
         txHistory.shift()
       }
-      
+
       newHistory[iface.interface] = {
         rx: rxHistory,
         tx: txHistory,
@@ -112,10 +118,10 @@ export function useDashboardData(refreshInterval: number, refreshKey: number) {
         totalTx: iface.total_tx_bytes,
       }
     }
-    
+
     speedHistoryRef.current = newHistory
     setSpeedHistory(newHistory)
-  }, [])
+  }, [speedHistoryLimit])
 
   const updateLatencyHistory = useCallback((nextConnectivity: ConnectivityCheckResponse | null) => {
     if (!nextConnectivity) return

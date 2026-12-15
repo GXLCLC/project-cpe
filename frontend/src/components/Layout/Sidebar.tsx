@@ -103,7 +103,7 @@ export default function Sidebar({ drawerWidth, mobileOpen, desktopOpen, onClose,
       {/* Footer with copyright */}
       <Box sx={{ p: 2, borderTop: 1, borderColor: 'divider' }}>
         <Link
-          href="https://github.com/HoshinoDesu/project-cpe"
+          href="https://github.com/GXLCLC/project-cpe"
           target="_blank"
           rel="noopener noreferrer"
           sx={{
@@ -120,7 +120,7 @@ export default function Sidebar({ drawerWidth, mobileOpen, desktopOpen, onClose,
         >
           <GitHubIcon sx={{ fontSize: 16 }} />
           <Typography variant="caption" color="inherit">
-            HoshinoDesu/project-cpe
+            GXLCLC/project-cpe
           </Typography>
         </Link>
         <Typography variant="caption" color="text.disabled" sx={{ display: 'block', mt: 0.5 }}>

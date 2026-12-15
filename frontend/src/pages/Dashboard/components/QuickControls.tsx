@@ -30,12 +30,21 @@ export function QuickControls({
   onToggleRoaming,
 }: QuickControlsProps) {
   return (
-    <Card sx={{ height: '100%' }}>
-      <CardContent>
-        <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+    <Card sx={{ height: '100%', minHeight: 0 }}>
+      <CardContent
+        sx={{
+          height: '100%',
+          minHeight: 0,
+          boxSizing: 'border-box',
+          display: 'flex',
+          flexDirection: 'column',
+          '&:last-child': { pb: 2 },
+        }}
+      >
+        <Typography variant="subtitle2" color="text.secondary" gutterBottom sx={{ flex: '0 0 auto' }}>
           快捷控制
         </Typography>
-        <Stack spacing={2}>
+        <Stack spacing={1} sx={{ flex: 1, minHeight: 0, justifyContent: 'space-evenly' }}>
           {/* 数据连接 */}
           <Box display="flex" alignItems="center" justifyContent="space-between">
             <Box display="flex" alignItems="center" gap={1}>

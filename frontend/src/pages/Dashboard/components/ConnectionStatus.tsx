@@ -66,13 +66,13 @@ function LatencyLine({
     <Box
       sx={{
         display: 'grid',
-        gridTemplateColumns: '76px minmax(0, 1fr) 70px',
+        gridTemplateColumns: 'auto minmax(0, 1fr) auto',
         alignItems: 'center',
-        columnGap: 1,
+        columnGap: 0.75,
         minHeight: 32,
       }}
     >
-      <Box display="flex" alignItems="center" gap={0.5} sx={{ minWidth: 0 }}>
+      <Box display="flex" alignItems="center" gap={0.4} sx={{ minWidth: 0, flexShrink: 0 }}>
         <Box
           sx={{
             width: 6,
@@ -165,7 +165,7 @@ function LatencyLine({
       <Typography
         variant="caption"
         color="text.secondary"
-        sx={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}
+        sx={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', fontSize: '0.68rem' }}
       >
         Avg {formatLatency(avgLatency)}
       </Typography>

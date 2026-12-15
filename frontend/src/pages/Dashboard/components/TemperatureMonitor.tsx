@@ -1,12 +1,12 @@
 /*
  * @Author: 1orz cloudorzi@gmail.com
- * @Date: 2025-12-10 10:18:44
+ * @Date: 2025-12-15 10:18:44
  * @LastEditors: 1orz cloudorzi@gmail.com
- * @LastEditTime: 2025-12-13 12:44:38
+ * @LastEditTime: 2025-12-15 17:15:00
  * @FilePath: /udx710-backend/frontend/src/pages/Dashboard/components/TemperatureMonitor.tsx
- * @Description: 
- * 
- * Copyright (c) 2025 by 1orz, All Rights Reserved. 
+ * @Description: 温度监控（单行紧凑排布，减少上下留白）
+ *
+ * Copyright (c) 2025 by 1orz, All Rights Reserved.
  */
 import { Box, Card, CardContent, Typography, Paper } from '@mui/material'
 import { Thermostat } from '@mui/icons-material'
@@ -30,13 +30,16 @@ export function TemperatureMonitor({ systemStats }: TemperatureMonitorProps) {
           boxSizing: 'border-box',
           display: 'flex',
           flexDirection: 'column',
-          p: 2,
-          '&:last-child': { pb: 2 },
+          p: 0.75,
+          px: 1.25,
+          '&:last-child': { pb: 0.75 },
         }}
       >
-        <Box display="flex" alignItems="center" gap={1} mb={1.5} flex="0 0 auto">
-          <Thermostat color="primary" />
-          <Typography variant="subtitle2" color="text.secondary">温度监控</Typography>
+        <Box display="flex" alignItems="center" gap={0.75} mb={0.25} flex="0 0 auto">
+          <Thermostat color="primary" sx={{ fontSize: 18 }} />
+          <Typography variant="subtitle2" color="text.secondary" sx={{ lineHeight: 1.2 }}>
+            温度监控
+          </Typography>
         </Box>
         {hasTemperatureData ? (
           <Box
@@ -44,9 +47,10 @@ export function TemperatureMonitor({ systemStats }: TemperatureMonitorProps) {
               flex: 1,
               minHeight: 0,
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(112px, 1fr))',
-              gridAutoRows: 'minmax(64px, 1fr)',
-              gap: 1,
+              gridTemplateColumns: 'repeat(auto-fit, minmax(92px, 1fr))',
+              gridAutoRows: 'minmax(34px, 38px)',
+              alignContent: 'center',
+              gap: 0.4,
               alignItems: 'stretch',
             }}
           >
@@ -57,14 +61,15 @@ export function TemperatureMonitor({ systemStats }: TemperatureMonitorProps) {
                 sx={{
                   height: '100%',
                   minHeight: 0,
-                  p: 1.25,
+                  py: '2px',
+                  px: 0.75,
                   textAlign: 'center',
                   boxSizing: 'border-box',
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: 0.35,
+                  gap: 0,
                   overflow: 'hidden',
                 }}
               >
@@ -73,7 +78,7 @@ export function TemperatureMonitor({ systemStats }: TemperatureMonitorProps) {
                   color="text.secondary"
                   display="block"
                   noWrap
-                  sx={{ width: '100%' }}
+                  sx={{ width: '100%', fontSize: '0.6rem', lineHeight: 1.15 }}
                 >
                   {sensor.type}
                 </Typography>
@@ -81,7 +86,7 @@ export function TemperatureMonitor({ systemStats }: TemperatureMonitorProps) {
                   variant="h6"
                   fontWeight="bold"
                   color={`${getTempColor(sensor.temperature)}.main`}
-                  sx={{ lineHeight: 1.12 }}
+                  sx={{ fontSize: '0.98rem', lineHeight: 1.08 }}
                 >
                   {sensor.temperature.toFixed(1)}°
                 </Typography>
