@@ -25,9 +25,9 @@ import type {
   DashboardWsMessage,
 } from '@/api/types'
 
-// 网速趋势窗口：30 秒（按实际推送间隔换算数据点数，默认 1s 间隔为 30 点）
-export const SPEED_TREND_WINDOW_MS = 30000
-export const SPEED_HISTORY_MAX_POINTS = 30
+// 网速趋势窗口：60 秒（按实际推送间隔换算数据点数，默认 1s 间隔为 60 点）
+export const SPEED_TREND_WINDOW_MS = 60000
+export const SPEED_HISTORY_MAX_POINTS = 60
 export const LATENCY_HISTORY_MAX_POINTS = 30
 
 // 单个接口的速度历史类型

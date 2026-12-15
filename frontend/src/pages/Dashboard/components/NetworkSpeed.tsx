@@ -27,7 +27,7 @@ interface SmoothNetworkInterface extends NetworkSpeedModel {
   txData: number[]
 }
 
-const TREND_WINDOW_LABEL = '30 秒趋势'
+const TREND_WINDOW_LABEL = '60 秒趋势'
 const SPEED_UNITS = ['B/s', 'KB/s', 'MB/s', 'GB/s']
 
 const splitSpeed = (bytesPerSec: number) => {
@@ -77,13 +77,14 @@ const buildSpeedAxis = (peakBytesPerSec: number) => {
 }
 
 const X_AXIS_LABELS = [
-  { x: 0, label: '-30s', align: 'left' as const },
-  { x: 100 / 3, label: '-20s', align: 'center' as const },
-  { x: 200 / 3, label: '-10s', align: 'center' as const },
+  { x: 0, label: '-60s', align: 'left' as const },
+  { x: 25, label: '-45s', align: 'center' as const },
+  { x: 50, label: '-30s', align: 'center' as const },
+  { x: 75, label: '-15s', align: 'center' as const },
   { x: 100, label: '现在', align: 'right' as const },
 ]
 
-const X_GRID_LINES = [100 / 3, 200 / 3]
+const X_GRID_LINES = [25, 50, 75]
 
 const Y_AXIS_WIDTH = 72
 
@@ -471,11 +472,11 @@ export function NetworkSpeed({ systemStats, speedHistory }: NetworkSpeedProps) {
                     总流量: ↓ {formatBytes(iface.total_rx_bytes)} / ↑ {formatBytes(iface.total_tx_bytes)}
                   </Typography>
                 </Box>
-                <Box sx={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex', alignItems: 'stretch', gap: 1.25 }}>
-                  {/* 接口名下方：上传在上、下载在下 */}
+                <Box sx={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex', alignItems: 'stretch', gap: 0.75 }}>
+                  {/* 接口名下方：上传在上、下载在下；列宽收紧，右侧趋势图（含横轴）左移 */}
                   <Box
                     sx={{
-                      flex: '0 0 144px',
+                      flex: '0 0 112px',
                       minWidth: 0,
                       display: 'flex',
                       flexDirection: 'column',

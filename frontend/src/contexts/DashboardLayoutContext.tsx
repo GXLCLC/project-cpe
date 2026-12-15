@@ -54,8 +54,9 @@ interface DashboardLayoutContextType {
   resetLayout: () => void
 }
 
-const DASHBOARD_LAYOUT_STORAGE_KEY = 'udx710-dashboard-layout-v5'
+const DASHBOARD_LAYOUT_STORAGE_KEY = 'udx710-dashboard-layout-v6'
 const LEGACY_DASHBOARD_LAYOUT_STORAGE_KEYS = [
+  'udx710-dashboard-layout-v5',
   'udx710-dashboard-layout-v4',
   'udx710-dashboard-layout-v3',
   'udx710-dashboard-layout-v2',
@@ -65,30 +66,31 @@ export const DASHBOARD_GRID_COLUMNS = 12
 export const DASHBOARD_GRID_MAX_ROWS = 20
 const TEXT_WIDGET_CONTENT_LIMIT = 120000
 const IMAGE_WIDGET_CONTENT_LIMIT = 8000000
-const SYSTEM_RESOURCES_DEFAULT_SIZE = { w: 3, h: 7 }
+const SYSTEM_RESOURCES_DEFAULT_SIZE = { w: 3, h: 8 }
 const CUSTOM_WIDGET_DEFAULT_SIZE = { w: 2, h: 2 }
 const CUSTOM_WIDGET_MIN_SIZE = { w: 1, h: 1 }
 
 // 对称满铺布局：每一行都恰好占满 12 列
-// 行1: 状态栏 12
-// 行2: 连接状态 3 + SIM 卡信息 3 + 快捷控制 3 + 系统资源 3（向下跨 2 行）
-// 行3: 实时网速 9 + 系统资源 3
-// 行4: 温度监控 12（传感器单行排布）
+// 上半区：状态栏 6 列；SIM 卡信息 3 列（自顶向下跨 3 行，与资源卡同起点）
+//         快捷控制、连接状态各 3 列 x 2 行（底部与 SIM 卡信息对齐）
+//         系统资源 3 列 x 8 行（纵向贯穿上半区与网速区）
+// 下半区：实时网速 9 列 x 5 行（紧贴快捷控制/连接状态/SIM 卡信息下方，与资源卡底部对齐）
+// 底部：温度监控 12 列 x 1 行
 export const DEFAULT_DASHBOARD_LAYOUT: DashboardLayoutItem[] = [
-  { id: 'status', x: 0, y: 0, w: 12, h: 1, minW: 6, minH: 1 },
-  { id: 'connection', x: 0, y: 1, w: 3, h: 3, minW: 3, minH: 3 },
-  { id: 'sim', x: 3, y: 1, w: 3, h: 3, minW: 3, minH: 3 },
-  { id: 'quick', x: 6, y: 1, w: 3, h: 3, minW: 3, minH: 3 },
+  { id: 'status', x: 0, y: 0, w: 6, h: 1, minW: 3, minH: 1 },
+  { id: 'quick', x: 0, y: 1, w: 3, h: 2, minW: 3, minH: 2 },
+  { id: 'connection', x: 3, y: 1, w: 3, h: 2, minW: 3, minH: 2 },
+  { id: 'sim', x: 6, y: 0, w: 3, h: 3, minW: 3, minH: 3 },
   {
     id: 'resources',
     x: 9,
-    y: 1,
+    y: 0,
     w: SYSTEM_RESOURCES_DEFAULT_SIZE.w,
     h: SYSTEM_RESOURCES_DEFAULT_SIZE.h,
     minW: SYSTEM_RESOURCES_DEFAULT_SIZE.w,
-    minH: SYSTEM_RESOURCES_DEFAULT_SIZE.h,
+    minH: 4,
   },
-  { id: 'speed', x: 0, y: 4, w: 9, h: 4, minW: 5, minH: 4 },
+  { id: 'speed', x: 0, y: 3, w: 9, h: 5, minW: 5, minH: 5 },
   { id: 'temperature', x: 0, y: 8, w: 12, h: 1, minW: 6, minH: 1 },
 ]
 
@@ -133,6 +135,26 @@ const LEGACY_DEFAULT_LAYOUTS: Array<Record<string, { x: number; y: number; w: nu
     resources: { x: 9, y: 1, w: 3, h: 8 },
     speed: { x: 0, y: 4, w: 9, h: 5 },
     temperature: { x: 0, y: 9, w: 12, h: 3 },
+  },
+  // v5: 3.3.6–3.3.8 默认布局（状态栏 12 宽，快捷/连接/SIM 3 行高）
+  {
+    status: { x: 0, y: 0, w: 12, h: 1 },
+    connection: { x: 0, y: 1, w: 3, h: 3 },
+    sim: { x: 3, y: 1, w: 3, h: 3 },
+    quick: { x: 6, y: 1, w: 3, h: 3 },
+    resources: { x: 9, y: 1, w: 3, h: 7 },
+    speed: { x: 0, y: 4, w: 9, h: 4 },
+    temperature: { x: 0, y: 8, w: 12, h: 1 },
+  },
+  // 设备上的手动保存变体（快捷 0 列 / 连接 3 列 / SIM 6 列，网速 5 行高，温度 y9）
+  {
+    status: { x: 0, y: 0, w: 12, h: 1 },
+    quick: { x: 0, y: 1, w: 3, h: 3 },
+    connection: { x: 3, y: 1, w: 3, h: 3 },
+    sim: { x: 6, y: 1, w: 3, h: 3 },
+    resources: { x: 9, y: 1, w: 3, h: 7 },
+    speed: { x: 0, y: 4, w: 9, h: 5 },
+    temperature: { x: 0, y: 9, w: 12, h: 1 },
   },
 ]
 
