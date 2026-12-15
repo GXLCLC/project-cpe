@@ -68,8 +68,8 @@ function LatencyLine({
         display: 'grid',
         gridTemplateColumns: 'auto minmax(0, 1fr) auto',
         alignItems: 'center',
-        columnGap: 0.75,
-        minHeight: 32,
+        columnGap: 0.5,
+        minHeight: 26,
       }}
     >
       <Box display="flex" alignItems="center" gap={0.4} sx={{ minWidth: 0, flexShrink: 0 }}>
@@ -82,14 +82,14 @@ function LatencyLine({
             flex: '0 0 auto',
           }}
         />
-        <Typography variant="caption" color="text.secondary" sx={{ width: 28 }}>
+        <Typography variant="caption" color="text.secondary" sx={{ width: 28, fontSize: '0.66rem', lineHeight: 1 }}>
           {label}
         </Typography>
         <Typography
           variant="caption"
           fontWeight={700}
           color={success ? 'success.main' : 'error.main'}
-          sx={{ fontVariantNumeric: 'tabular-nums', lineHeight: 1 }}
+          sx={{ fontVariantNumeric: 'tabular-nums', lineHeight: 1, fontSize: '0.68rem' }}
         >
           {success ? formatLatency(latency) : 'x'}
         </Typography>
@@ -99,7 +99,7 @@ function LatencyLine({
         sx={{
           position: 'relative',
           isolation: 'isolate',
-          height: 28,
+          height: 24,
           minWidth: 0,
           overflow: 'hidden',
           borderRadius: 1,
@@ -145,7 +145,7 @@ function LatencyLine({
         {history.length > 1 ? (
           <SparkLineChart
             data={history}
-            height={28}
+            height={24}
             area
             curve="monotoneX"
             color={color}
@@ -165,7 +165,7 @@ function LatencyLine({
       <Typography
         variant="caption"
         color="text.secondary"
-        sx={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', fontSize: '0.68rem' }}
+        sx={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', fontSize: '0.64rem' }}
       >
         Avg {formatLatency(avgLatency)}
       </Typography>
@@ -183,29 +183,35 @@ export function ConnectionStatus({ qosInfo, connectivity, latencyHistory }: Conn
           boxSizing: 'border-box',
           display: 'flex',
           flexDirection: 'column',
+          p: 1.25,
+          '&:last-child': { pb: 1.25 },
         }}
       >
-        <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+        <Typography
+          variant="subtitle2"
+          color="text.secondary"
+          sx={{ lineHeight: 1.2, mb: 0.5, flex: '0 0 auto' }}
+        >
           连接状态
         </Typography>
-        <Stack spacing={0.85} sx={{ minHeight: 0 }}>
+        <Stack spacing={0.5} sx={{ minHeight: 0 }}>
           <Box display="flex" justifyContent="space-between" alignItems="center">
             <Typography variant="caption" color="text.secondary">QCI</Typography>
-            <Typography variant="body2" fontWeight="medium">{qosInfo?.qci || '-'}</Typography>
+            <Typography variant="body2" fontWeight="medium" sx={{ lineHeight: 1.25 }}>{qosInfo?.qci || '-'}</Typography>
           </Box>
           <Box display="flex" justifyContent="space-between" alignItems="center">
             <Typography variant="caption" color="text.secondary">下行</Typography>
-            <Typography variant="body2" fontWeight="medium">
+            <Typography variant="body2" fontWeight="medium" sx={{ lineHeight: 1.25 }}>
               {qosInfo?.dl_speed ? `${(qosInfo.dl_speed / 1000).toFixed(0)} Mbps` : '-'}
             </Typography>
           </Box>
           <Box display="flex" justifyContent="space-between" alignItems="center">
             <Typography variant="caption" color="text.secondary">上行</Typography>
-            <Typography variant="body2" fontWeight="medium">
+            <Typography variant="body2" fontWeight="medium" sx={{ lineHeight: 1.25 }}>
               {qosInfo?.ul_speed ? `${(qosInfo.ul_speed / 1000).toFixed(0)} Mbps` : '-'}
             </Typography>
           </Box>
-          <Stack spacing={0.65} pt={0.45}>
+          <Stack spacing={0.5} pt={0.25}>
             <LatencyLine
               label="IPv4"
               latency={connectivity?.ipv4?.latency_ms}

@@ -448,6 +448,7 @@ function AutoFitDashboardCard({
   const contentRef = useRef<HTMLDivElement | null>(null)
   const scaleRef = useRef(1)
   const measureFrameRef = useRef<number | undefined>(undefined)
+  const mutationObserverRef = useRef<MutationObserver | undefined>(undefined)
   const [scale, setScale] = useState(1)
 
   const measure = useCallback(() => {
@@ -482,6 +483,10 @@ function AutoFitDashboardCard({
     target.style.minHeight = previousInlineStyle.minHeight
     target.style.transform = previousInlineStyle.transform
     target.style.transition = previousInlineStyle.transition
+
+    // 丢弃本次测量自身修改 inline style 产生的 mutation 记录，
+    // 否则 MutationObserver 会不断重新调度 measure，导致 scale 过渡永远停在起点。
+    mutationObserverRef.current?.takeRecords()
 
     const nextScale = clamp(
       Math.min(1, frameRect.width / contentWidth, frameRect.height / contentHeight),
@@ -518,6 +523,7 @@ function AutoFitDashboardCard({
       ? undefined
       : new MutationObserver(scheduleMeasure)
 
+    mutationObserverRef.current = mutationObserver
     resizeObserver?.observe(frame)
     resizeObserver?.observe(content)
     mutationObserver?.observe(content, {
@@ -533,6 +539,9 @@ function AutoFitDashboardCard({
       if (measureFrameRef.current !== undefined) {
         window.cancelAnimationFrame(measureFrameRef.current)
         measureFrameRef.current = undefined
+      }
+      if (mutationObserverRef.current === mutationObserver) {
+        mutationObserverRef.current = undefined
       }
       resizeObserver?.disconnect()
       mutationObserver?.disconnect()
