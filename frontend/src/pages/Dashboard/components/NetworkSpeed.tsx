@@ -88,6 +88,32 @@ const X_GRID_LINES = [25, 50, 75]
 
 const Y_AXIS_WIDTH = 72
 
+const clampChartY = (value: number) => Math.min(100, Math.max(0, value))
+
+// Catmull-Rom 样条转三次贝塞尔：输出平滑曲线，控制点纵坐标限幅避免越过 0/上限
+const buildSmoothLine = (points: Array<{ x: number; y: number }>) => {
+  if (points.length === 0) return ''
+  const first = points[0]
+  if (points.length === 1) return `M${first.x.toFixed(2)},${first.y.toFixed(2)}`
+
+  const tension = 1 / 6
+  let path = `M${first.x.toFixed(2)},${first.y.toFixed(2)}`
+
+  for (let index = 0; index < points.length - 1; index += 1) {
+    const p0 = points[Math.max(index - 1, 0)]
+    const p1 = points[index]
+    const p2 = points[index + 1]
+    const p3 = points[Math.min(index + 2, points.length - 1)]
+    const c1x = p1.x + (p2.x - p0.x) * tension
+    const c1y = clampChartY(p1.y + (p2.y - p0.y) * tension)
+    const c2x = p2.x - (p3.x - p1.x) * tension
+    const c2y = clampChartY(p2.y - (p3.y - p1.y) * tension)
+    path += ` C${c1x.toFixed(2)},${c1y.toFixed(2)} ${c2x.toFixed(2)},${c2y.toFixed(2)} ${p2.x.toFixed(2)},${p2.y.toFixed(2)}`
+  }
+
+  return path
+}
+
 function DualSpeedChart({
   rxData,
   txData,
@@ -115,23 +141,26 @@ function DualSpeedChart({
     const peak = Math.max(...rx, ...tx, 0)
     const axis = buildSpeedAxis(peak)
     const maxValue = axis.maxBytesPerSec
-    // 固定 30 秒时间窗：最右为现在，最左为 -30s；数据不足时从右侧逐步延伸
+    // 固定 60 秒时间窗：最右为现在，最左为 -60s；数据不足时从右侧逐步延伸
     const toX = (index: number) => (
       100 - ((length - 1 - index) / (slots - 1)) * 100
     )
     const toY = (value: number) => 100 - (Math.max(value, 0) / maxValue) * 100
 
-    const buildLine = (data: number[]) => (
-      data.map((value, index) => `${index === 0 ? 'M' : 'L'}${toX(index).toFixed(2)},${toY(value).toFixed(2)}`).join(' ')
+    const buildPoints = (data: number[]) => (
+      data.map((value, index) => ({ x: toX(index), y: toY(value) }))
     )
-    const buildArea = (data: number[]) => (
-      `${buildLine(data)} L${toX(length - 1).toFixed(2)},100 L${toX(0).toFixed(2)},100 Z`
-    )
+    const buildArea = (data: number[]) => {
+      const points = buildPoints(data)
+      const first = points[0]
+      const last = points[points.length - 1]
+      return `${buildSmoothLine(points)} L${last.x.toFixed(2)},100 L${first.x.toFixed(2)},100 Z`
+    }
 
     return {
-      rxLine: buildLine(rx),
+      rxLine: buildSmoothLine(buildPoints(rx)),
       rxArea: buildArea(rx),
-      txLine: buildLine(tx),
+      txLine: buildSmoothLine(buildPoints(tx)),
       txArea: buildArea(tx),
       ticks: axis.ticks,
     }
