@@ -54,8 +54,9 @@ interface DashboardLayoutContextType {
   resetLayout: () => void
 }
 
-const DASHBOARD_LAYOUT_STORAGE_KEY = 'udx710-dashboard-layout-v6'
+const DASHBOARD_LAYOUT_STORAGE_KEY = 'udx710-dashboard-layout-v7'
 const LEGACY_DASHBOARD_LAYOUT_STORAGE_KEYS = [
+  'udx710-dashboard-layout-v6',
   'udx710-dashboard-layout-v5',
   'udx710-dashboard-layout-v4',
   'udx710-dashboard-layout-v3',
@@ -66,32 +67,31 @@ export const DASHBOARD_GRID_COLUMNS = 12
 export const DASHBOARD_GRID_MAX_ROWS = 20
 const TEXT_WIDGET_CONTENT_LIMIT = 120000
 const IMAGE_WIDGET_CONTENT_LIMIT = 8000000
-const SYSTEM_RESOURCES_DEFAULT_SIZE = { w: 3, h: 8 }
+const SYSTEM_RESOURCES_DEFAULT_SIZE = { w: 4, h: 5 }
 const CUSTOM_WIDGET_DEFAULT_SIZE = { w: 2, h: 2 }
 const CUSTOM_WIDGET_MIN_SIZE = { w: 1, h: 1 }
 
-// 对称满铺布局：每一行都恰好占满 12 列
-// 上半区：状态栏 6 列；SIM 卡信息 3 列（自顶向下跨 3 行，与资源卡同起点）
-//         快捷控制、连接状态各 3 列 x 2 行（底部与 SIM 卡信息对齐）
-//         系统资源 3 列 x 8 行（纵向贯穿上半区与网速区）
-// 下半区：实时网速 9 列 x 5 行（紧贴快捷控制/连接状态/SIM 卡信息下方，与资源卡底部对齐）
-// 底部：温度监控 12 列 x 1 行
+// Bento 满铺布局（12 列）：参考 Bento Grid × shadcn/ui 方向
+// 左上：5G 网络 Hero 6×4
+// 右上：快捷控制 3×2 + 连接质量 3×2，其下 SIM 卡信息 6×2（底边与 Hero 对齐）
+// 中部：实时网速 8×5 + 系统资源 4×5
+// 底部：温度监控 12×2
 export const DEFAULT_DASHBOARD_LAYOUT: DashboardLayoutItem[] = [
-  { id: 'status', x: 0, y: 0, w: 6, h: 1, minW: 3, minH: 1 },
-  { id: 'quick', x: 0, y: 1, w: 3, h: 2, minW: 3, minH: 2 },
-  { id: 'connection', x: 3, y: 1, w: 3, h: 2, minW: 3, minH: 2 },
-  { id: 'sim', x: 6, y: 0, w: 3, h: 3, minW: 3, minH: 3 },
+  { id: 'status', x: 0, y: 0, w: 6, h: 4, minW: 4, minH: 3 },
+  { id: 'quick', x: 6, y: 0, w: 3, h: 2, minW: 3, minH: 2 },
+  { id: 'connection', x: 9, y: 0, w: 3, h: 2, minW: 3, minH: 2 },
+  { id: 'sim', x: 6, y: 2, w: 6, h: 2, minW: 4, minH: 2 },
   {
     id: 'resources',
-    x: 9,
-    y: 0,
+    x: 8,
+    y: 4,
     w: SYSTEM_RESOURCES_DEFAULT_SIZE.w,
     h: SYSTEM_RESOURCES_DEFAULT_SIZE.h,
     minW: SYSTEM_RESOURCES_DEFAULT_SIZE.w,
     minH: 4,
   },
-  { id: 'speed', x: 0, y: 3, w: 9, h: 5, minW: 5, minH: 5 },
-  { id: 'temperature', x: 0, y: 8, w: 12, h: 1, minW: 6, minH: 1 },
+  { id: 'speed', x: 0, y: 4, w: 8, h: 5, minW: 5, minH: 5 },
+  { id: 'temperature', x: 0, y: 9, w: 12, h: 2, minW: 6, minH: 2 },
 ]
 
 // 历史默认布局坐标，用于自动迁移到当前默认布局
@@ -156,6 +156,16 @@ const LEGACY_DEFAULT_LAYOUTS: Array<Record<string, { x: number; y: number; w: nu
     speed: { x: 0, y: 4, w: 9, h: 5 },
     temperature: { x: 0, y: 9, w: 12, h: 1 },
   },
+  // v6（3.3.9–3.4.x 默认布局：状态 6×1，快捷/连接 3×2，SIM 3×3，资源 3×8，网速 9×5，温度 12×1）
+  {
+    status: { x: 0, y: 0, w: 6, h: 1 },
+    quick: { x: 0, y: 1, w: 3, h: 2 },
+    connection: { x: 3, y: 1, w: 3, h: 2 },
+    sim: { x: 6, y: 0, w: 3, h: 3 },
+    resources: { x: 9, y: 0, w: 3, h: 8 },
+    speed: { x: 0, y: 3, w: 9, h: 5 },
+    temperature: { x: 0, y: 8, w: 12, h: 1 },
+  },
 ]
 
 const matchesLayout = (
@@ -182,7 +192,15 @@ const migrateLegacyDefaultLayout = (layout: DashboardLayoutItem[]): DashboardLay
   return layout.map((item) => {
     const nextDefault = DEFAULT_DASHBOARD_LAYOUT.find((defaultItem) => defaultItem.id === item.id)
     return nextDefault
-      ? { ...item, x: nextDefault.x, y: nextDefault.y, w: nextDefault.w, h: nextDefault.h }
+      ? {
+        ...item,
+        x: nextDefault.x,
+        y: nextDefault.y,
+        w: nextDefault.w,
+        h: nextDefault.h,
+        minW: nextDefault.minW,
+        minH: nextDefault.minH,
+      }
       : item
   })
 }
@@ -352,7 +370,10 @@ const readSavedSnapshot = (): DashboardLayoutSnapshot => {
       const parsed = JSON.parse(raw) as Partial<DashboardLayoutSnapshot>
       const widgets = sanitizeWidgets(parsed.widgets)
       return {
-        layout: migrateLegacyDefaultLayout(sanitizeLayout(parsed.layout, widgets)),
+        layout: sanitizeLayout(
+          migrateLegacyDefaultLayout(Array.isArray(parsed.layout) ? parsed.layout : []),
+          widgets
+        ),
         widgets,
       }
     }
@@ -361,7 +382,9 @@ const readSavedSnapshot = (): DashboardLayoutSnapshot => {
       const legacyRaw = window.localStorage.getItem(legacyKey)
       if (legacyRaw) {
         return {
-          layout: migrateLegacyDefaultLayout(sanitizeLayout(JSON.parse(legacyRaw) as DashboardLayoutItem[])),
+          layout: sanitizeLayout(
+            migrateLegacyDefaultLayout(JSON.parse(legacyRaw) as DashboardLayoutItem[])
+          ),
           widgets: [],
         }
       }
@@ -399,11 +422,12 @@ const parseDeviceDashboardSnapshot = (value: unknown): DashboardLayoutSnapshot |
   if (!Array.isArray(candidate.layout) && !Array.isArray(candidate.widgets)) return null
 
   const widgets = sanitizeWidgets(candidate.widgets)
-  const layout = migrateLegacyDefaultLayout(
-    Array.isArray(candidate.layout)
-      ? sanitizeLayout(candidate.layout as DashboardLayoutItem[], widgets)
-      : sanitizeLayout(undefined, widgets)
-  )
+  const rawLayout = Array.isArray(candidate.layout)
+    ? candidate.layout as DashboardLayoutItem[]
+    : []
+  // 先按原始保存坐标匹配历史默认布局并迁移，再按新默认尺寸做最小/最大约束，
+  // 避免旧布局的 h/w 先被新 minH/minW 改写后匹配不到迁移模板。
+  const layout = sanitizeLayout(migrateLegacyDefaultLayout(rawLayout), widgets)
 
   return { layout, widgets }
 }

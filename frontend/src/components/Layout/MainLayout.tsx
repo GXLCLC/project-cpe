@@ -107,16 +107,18 @@ export default function MainLayout() {
           component="main"
           sx={{
             flexGrow: 1,
-            p: { xs: 2, sm: 3 },
-            width: { 
+            p: { xs: 1.75, sm: 2.5 },
+            width: {
               xs: '100%',
               sm: desktopOpen ? `calc(100% - ${DRAWER_WIDTH}px)` : '100%'
             },
+            maxWidth: 1440,
+            mx: 'auto',
             ml: {
-              xs: 0,
-              sm: desktopOpen ? 0 : 0
+              xs: 'auto',
+              sm: desktopOpen ? 'auto' : 'auto'
             },
-            mt: { xs: 7, sm: 8 },
+            mt: { xs: '56px', sm: '64px' },
             minHeight: '100vh',
             backgroundColor: 'background.default',
             transition: theme.transitions.create(['width', 'margin'], {

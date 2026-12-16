@@ -42,18 +42,6 @@ interface ThemeContextType {
 }
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined)
-const appFontFamily = [
-  '"Google Sans"',
-  '"Product Sans"',
-  '"Noto Sans SC"',
-  '"Microsoft YaHei"',
-  'Arial',
-  'sans-serif',
-  '"Apple Color Emoji"',
-  '"Segoe UI Emoji"',
-  '"Segoe UI Symbol"',
-].join(',')
-
 const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/
 const APPEARANCE_STORAGE_KEYS = ['theme-mode', 'theme-primary-color', 'device-name']
 
@@ -123,7 +111,7 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
   // 先读取旧版浏览器配置，后续由设备侧配置覆盖并迁移。
   const [mode, setMode] = useState<ThemeMode>(() => {
     const saved = readLegacyPreference('theme-mode')
-    return (saved === 'dark' ? 'dark' : 'light') as ThemeMode
+    return saved === 'dark' ? 'dark' : 'light'
   })
   const [themeColor, setThemeColorState] = useState(() => (
     normalizeHexColor(readLegacyPreference('theme-primary-color') || DEFAULT_THEME_COLOR)
@@ -249,75 +237,102 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
     setDeviceNameState(DEFAULT_DEVICE_NAME)
   }
 
-  const primaryMain = mode === 'dark' ? mixHex(themeColor, '#ffffff', 0.2) : themeColor
+  const isDark = mode === 'dark'
+  const primaryMain = isDark ? mixHex(themeColor, '#ffffff', 0.2) : themeColor
+  const borderColor = isDark ? '#27272A' : '#E4E4E7'
+  const surfaceColor = isDark ? '#09090B' : '#FFFFFF'
+  const pageColor = isDark ? '#09090B' : '#FAFAFA'
+  const primaryText = isDark ? '#FAFAFA' : '#09090B'
+  const secondaryText = isDark ? '#A1A1AA' : '#71717A'
 
   const theme = createTheme({
     palette: {
       mode,
       primary: {
         main: primaryMain,
-        light: mixHex(primaryMain, '#ffffff', mode === 'dark' ? 0.32 : 0.22),
-        dark: mixHex(primaryMain, '#000000', mode === 'dark' ? 0.1 : 0.22),
+        light: mixHex(primaryMain, '#ffffff', isDark ? 0.32 : 0.22),
+        dark: mixHex(primaryMain, '#000000', isDark ? 0.1 : 0.22),
         contrastText: getContrastText(primaryMain),
       },
       secondary: {
-        main: mode === 'light' ? '#dc004e' : '#f48fb1',
-        light: mode === 'light' ? '#f50057' : '#f8bbd0',
-        dark: mode === 'light' ? '#c51162' : '#ec407a',
+        main: isDark ? '#A1A1AA' : '#71717A',
+        light: isDark ? '#D4D4D8' : '#A1A1AA',
+        dark: isDark ? '#71717A' : '#52525B',
       },
       success: {
-        main: mode === 'light' ? '#2e7d32' : '#66bb6a',
-        light: mode === 'light' ? '#4caf50' : '#81c784',
-        dark: mode === 'light' ? '#1b5e20' : '#388e3c',
+        main: isDark ? '#4ADE80' : '#16A34A',
+        light: isDark ? '#86EFAC' : '#4ADE80',
+        dark: isDark ? '#22C55E' : '#15803D',
       },
       warning: {
-        main: mode === 'light' ? '#ed6c02' : '#ffa726',
-        light: mode === 'light' ? '#ff9800' : '#ffb74d',
-        dark: mode === 'light' ? '#e65100' : '#f57c00',
+        main: isDark ? '#FBBF24' : '#F59E0B',
+        light: isDark ? '#FDE68A' : '#FBBF24',
+        dark: isDark ? '#F59E0B' : '#D97706',
       },
       error: {
-        main: mode === 'light' ? '#d32f2f' : '#f44336',
-        light: mode === 'light' ? '#ef5350' : '#e57373',
-        dark: mode === 'light' ? '#c62828' : '#d32f2f',
+        main: isDark ? '#F87171' : '#DC2626',
+        light: isDark ? '#FCA5A5' : '#F87171',
+        dark: isDark ? '#EF4444' : '#B91C1C',
       },
       info: {
-        main: mode === 'light' ? '#0288d1' : '#29b6f6',
-        light: mode === 'light' ? '#03a9f4' : '#4fc3f7',
-        dark: mode === 'light' ? '#01579b' : '#0277bd',
+        main: isDark ? '#60A5FA' : '#2563EB',
+        light: isDark ? '#93C5FD' : '#60A5FA',
+        dark: isDark ? '#3B82F6' : '#1D4ED8',
       },
+      text: {
+        primary: primaryText,
+        secondary: secondaryText,
+        disabled: isDark ? '#71717A' : '#A1A1AA',
+      },
+      divider: borderColor,
       background: {
-        default: mode === 'light' ? '#f5f5f5' : '#121212',
-        paper: mode === 'light' ? '#ffffff' : '#1e1e1e',
+        default: pageColor,
+        paper: surfaceColor,
+      },
+      action: {
+        hover: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.04)',
+        selected: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.06)',
+        disabledBackground: isDark ? '#27272A' : '#E4E4E7',
       },
     },
     typography: {
-      fontFamily: appFontFamily,
+      fontFamily: '"Inter", "Segoe UI", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
       h4: {
-        fontWeight: 600,
+        fontWeight: 650,
+        letterSpacing: '-0.025em',
       },
       h5: {
-        fontWeight: 600,
+        fontWeight: 650,
+        letterSpacing: '-0.02em',
       },
       h6: {
         fontWeight: 600,
+        letterSpacing: '-0.01em',
+      },
+      subtitle2: {
+        fontWeight: 550,
       },
     },
     components: {
       MuiCssBaseline: {
         styleOverrides: {
           body: {
-            fontFamily: appFontFamily,
-            scrollbarColor: mode === 'dark' ? '#6b6b6b #2b2b2b' : '#c1c1c1 #f1f1f1',
+            fontFamily: '"Inter", "Segoe UI", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+            backgroundColor: pageColor,
+            color: primaryText,
+            WebkitFontSmoothing: 'antialiased',
+            MozOsxFontSmoothing: 'grayscale',
+            scrollbarColor: isDark ? '#3F3F46 #09090B' : '#D4D4D8 #FAFAFA',
             '&::-webkit-scrollbar, & *::-webkit-scrollbar': {
               width: 8,
               height: 8,
             },
             '&::-webkit-scrollbar-thumb, & *::-webkit-scrollbar-thumb': {
               borderRadius: 4,
-              backgroundColor: mode === 'dark' ? '#6b6b6b' : '#c1c1c1',
+              backgroundColor: isDark ? '#3F3F46' : '#D4D4D8',
             },
             '&::-webkit-scrollbar-track, & *::-webkit-scrollbar-track': {
-              backgroundColor: mode === 'dark' ? '#2b2b2b' : '#f1f1f1',
+              backgroundColor: isDark ? '#09090B' : '#FAFAFA',
             },
           },
         },
@@ -330,12 +345,11 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
           root: {
             borderRadius: 12,
             backgroundImage: 'none',
-            border: mode === 'dark'
-              ? '1px solid rgba(255, 255, 255, 0.08)'
-              : '1px solid rgba(15, 23, 42, 0.06)',
-            boxShadow: mode === 'dark'
-              ? '0 10px 28px rgba(0, 0, 0, 0.22)'
-              : '0 1px 2px rgba(15, 23, 42, 0.04)',
+            backgroundColor: surfaceColor,
+            border: `1px solid ${borderColor}`,
+            boxShadow: isDark
+              ? '0 1px 2px rgba(0,0,0,0.35)'
+              : '0 1px 2px rgba(0,0,0,0.05)',
           },
         },
       },
@@ -355,6 +369,11 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
         styleOverrides: {
           root: {
             borderRadius: 12,
+            backgroundImage: 'none',
+            backgroundColor: surfaceColor,
+          },
+          outlined: {
+            borderColor,
           },
         },
       },
@@ -362,6 +381,7 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
         styleOverrides: {
           root: {
             borderRadius: 0,
+            backgroundImage: 'none',
           },
         },
       },
@@ -370,6 +390,22 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
           root: {
             borderRadius: 8,
             fontWeight: 500,
+          },
+        },
+      },
+      MuiTooltip: {
+        styleOverrides: {
+          tooltip: {
+            borderRadius: 8,
+            fontSize: '0.68rem',
+            backgroundColor: isDark ? '#27272A' : '#09090B',
+          },
+        },
+      },
+      MuiDivider: {
+        styleOverrides: {
+          root: {
+            borderColor,
           },
         },
       },

@@ -13,6 +13,7 @@ import { useMemo, type ReactNode } from 'react'
 import { alpha } from '@/utils/theme'
 import { Speed, ArrowDownward, ArrowUpward } from '@mui/icons-material'
 import { formatBytes } from '../utils'
+import { TileIcon } from './bento'
 import { SPEED_TREND_WINDOW_MS, type InterfaceSpeedHistory } from '../hooks/useDashboardData'
 import { useRefreshInterval } from '@/contexts/RefreshContext'
 import type { NetworkSpeed as NetworkSpeedModel, SystemStatsResponse } from '@/api/types'
@@ -387,7 +388,6 @@ export function NetworkSpeed({ systemStats, speedHistory }: NetworkSpeedProps) {
   )
   const downloadColor = (theme.palette.success as { main: string }).main
   const uploadColor = (theme.palette.primary as { main: string }).main
-  const paperColor = (theme.palette.background as { paper: string }).paper
   const subtleBorderColor = theme.palette.mode === 'dark'
     ? alpha(theme.palette.common.white, 0.12)
     : alpha(theme.palette.common.black, 0.08)
@@ -424,27 +424,46 @@ export function NetworkSpeed({ systemStats, speedHistory }: NetworkSpeedProps) {
           boxSizing: 'border-box',
           display: 'flex',
           flexDirection: 'column',
-          p: 1.5,
-          '&:last-child': { pb: 1.5 },
+          p: '16px !important',
         }}
       >
-        <Box display="flex" alignItems="center" gap={0.8} mb={1} sx={{ flex: '0 0 auto', minWidth: 0 }}>
-          <Speed color="primary" sx={{ fontSize: 22 }} />
-          <Typography variant="subtitle2" color="text.secondary" sx={{ lineHeight: 1.2 }}>
-            实时网速
-          </Typography>
-          <Box display="flex" alignItems="center" gap={1} sx={{ ml: 'auto', minWidth: 0 }}>
-            <Box display="flex" alignItems="center" gap={0.4}>
-              <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: downloadColor }} />
-              <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.68rem' }}>下载</Typography>
-            </Box>
-            <Box display="flex" alignItems="center" gap={0.4}>
-              <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: uploadColor }} />
-              <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.68rem' }}>上传</Typography>
-            </Box>
-            <Typography variant="caption" color="text.disabled" sx={{ whiteSpace: 'nowrap', lineHeight: 1.1 }}>
-              {TREND_WINDOW_LABEL}
+        <Box display="flex" alignItems="center" justifyContent="space-between" gap={1} mb={1} sx={{ flex: '0 0 auto', minWidth: 0 }}>
+          <Box display="inline-flex" alignItems="center" gap={1} sx={{ minWidth: 0 }}>
+            <TileIcon><Speed /></TileIcon>
+            <Typography
+              component="div"
+              sx={{ fontSize: '0.8rem', fontWeight: 600, letterSpacing: '-0.01em', color: 'text.primary', whiteSpace: 'nowrap', lineHeight: 1.2 }}
+            >
+              实时网速
             </Typography>
+          </Box>
+          <Box display="flex" alignItems="center" gap={1.1} sx={{ minWidth: 0 }}>
+            <Box display="flex" alignItems="center" gap={0.4}>
+              <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: downloadColor }} />
+              <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.65rem' }}>下载</Typography>
+            </Box>
+            <Box display="flex" alignItems="center" gap={0.4}>
+              <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: uploadColor }} />
+              <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.65rem' }}>上传</Typography>
+            </Box>
+            <Box
+              component="span"
+              sx={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                height: 22,
+                px: 1,
+                borderRadius: '999px',
+                border: '1px solid',
+                borderColor: 'divider',
+                bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.035)' : '#FAFAFA',
+                fontSize: '0.64rem',
+                color: 'text.secondary',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {TREND_WINDOW_LABEL}
+            </Box>
           </Box>
         </Box>
         {displayInterfaces.length > 0 ? (
@@ -463,18 +482,16 @@ export function NetworkSpeed({ systemStats, speedHistory }: NetworkSpeedProps) {
                 key={iface.interface}
                 variant="outlined"
                 sx={{
-                  p: 1,
+                  p: '10px 12px',
                   flex: 1,
                   minHeight: 0,
                   display: 'flex',
                   flexDirection: 'column',
                   overflow: 'hidden',
+                  borderRadius: '10px',
                   borderColor: subtleBorderColor,
-                  background: `
-                    linear-gradient(135deg, ${alpha(downloadColor, theme.palette.mode === 'dark' ? 0.07 : 0.04)}, transparent 42%),
-                    linear-gradient(315deg, ${alpha(uploadColor, theme.palette.mode === 'dark' ? 0.06 : 0.035)}, transparent 38%),
-                    ${alpha(paperColor, 0.72)}
-                  `,
+                  bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.025)' : '#FAFAFA',
+                  backgroundImage: 'none',
                 }}
               >
                 <Box
@@ -492,10 +509,13 @@ export function NetworkSpeed({ systemStats, speedHistory }: NetworkSpeedProps) {
                     sx={{
                       fontWeight: 700,
                       height: 20,
-                      fontSize: '0.68rem',
+                      fontSize: '0.64rem',
                       flexShrink: 0,
-                      borderColor: alpha(uploadColor, 0.35),
-                      bgcolor: alpha(uploadColor, theme.palette.mode === 'dark' ? 0.12 : 0.06),
+                      borderRadius: '999px',
+                      borderColor: 'divider',
+                      bgcolor: theme.palette.background.paper,
+                      color: 'text.primary',
+                      fontFamily: '"Geist Mono", "Cascadia Mono", Consolas, monospace',
                     }}
                   />
                   <Typography

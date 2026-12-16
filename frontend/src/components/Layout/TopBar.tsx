@@ -145,24 +145,38 @@ export default function TopBar({
     return `${refreshInterval / 1000}秒`
   }
 
+  const actionButtonSx = {
+    width: 32,
+    height: 32,
+    borderRadius: '8px',
+    color: 'text.secondary',
+    '&:hover': { bgcolor: 'action.hover', color: 'text.primary' },
+  } as const
+
   return (
     <AppBar
       position="fixed"
       sx={{
         width: { sm: `calc(100% - ${drawerWidth}px)` },
         ml: { sm: `${drawerWidth}px` },
+        bgcolor: 'background.paper',
+        color: 'text.primary',
+        borderBottom: '1px solid',
+        borderColor: 'divider',
+        boxShadow: 'none',
+        backgroundImage: 'none',
       }}
     >
-      <Toolbar sx={{ minHeight: { xs: 56, sm: 64 } }}>
+      <Toolbar sx={{ minHeight: { xs: '56px !important', sm: '64px !important' }, px: { xs: 1.5, sm: 2 } }}>
         {/* 菜单折叠按钮 - 所有屏幕尺寸都可见 */}
         <IconButton
           color="inherit"
           aria-label="切换侧边栏"
           edge="start"
           onClick={onMenuClick}
-          sx={{ mr: 2 }}
+          sx={{ ...actionButtonSx, mr: 1.25 }}
         >
-          <MenuIcon />
+          <MenuIcon sx={{ fontSize: 20 }} />
         </IconButton>
 
         {/* 标题 */}
@@ -172,14 +186,17 @@ export default function TopBar({
           component="div"
           sx={{
             flexGrow: 1,
-            fontSize: { xs: '1rem', sm: '1.25rem' },
+            fontSize: { xs: '0.9rem', sm: '0.92rem' },
+            fontWeight: 600,
+            letterSpacing: '-0.01em',
+            color: 'text.primary',
           }}
         >
           控制面板
         </Typography>
 
         {/* 右侧按钮组 */}
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 0.5, sm: 1 } }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 0.25, sm: 0.5 } }}>
           {isDashboardRoute && fullDashboardLayout && (
             <>
               {editMode && (
@@ -187,10 +204,7 @@ export default function TopBar({
                   color="inherit"
                   onClick={handleWidgetMenuOpen}
                   title="添加仪表盘内容"
-                  sx={{
-                    display: { xs: 'inline-flex', sm: 'inline-flex' },
-                    bgcolor: 'rgba(255, 255, 255, 0.12)',
-                  }}
+                  sx={{ ...actionButtonSx, display: 'inline-flex' }}
                 >
                   <AddIcon />
                 </IconButton>
@@ -201,8 +215,10 @@ export default function TopBar({
                 onClick={handleDashboardLayoutEdit}
                 title={isDirty ? '恢复仪表盘布局' : editMode ? '关闭布局编辑' : '编辑仪表盘布局'}
                 sx={{
-                  display: { xs: 'inline-flex', sm: 'inline-flex' },
-                  bgcolor: editMode ? 'rgba(255, 255, 255, 0.12)' : 'transparent',
+                  ...actionButtonSx,
+                  display: 'inline-flex',
+                  bgcolor: editMode ? 'action.selected' : 'transparent',
+                  color: editMode ? 'text.primary' : 'text.secondary',
                 }}
               >
                 {isDirty ? <RestoreIcon /> : <DashboardCustomizeIcon />}
@@ -213,7 +229,7 @@ export default function TopBar({
                   color="inherit"
                   onClick={saveLayout}
                   title="保存仪表盘布局"
-                  sx={{ display: { xs: 'inline-flex', sm: 'inline-flex' } }}
+                  sx={{ ...actionButtonSx, display: { xs: 'inline-flex', sm: 'inline-flex' } }}
                 >
                   <SaveIcon />
                 </IconButton>
@@ -226,7 +242,7 @@ export default function TopBar({
             color="inherit"
             onClick={handleRefresh}
             title="刷新页面"
-            sx={{ display: { xs: 'inline-flex', sm: 'inline-flex' } }}
+            sx={{ ...actionButtonSx, display: { xs: 'inline-flex', sm: 'inline-flex' } }}
           >
             <RefreshIcon />
           </IconButton>
@@ -236,7 +252,7 @@ export default function TopBar({
             color="inherit"
             onClick={handleMenuOpen}
             title="更多选项"
-            sx={{ display: { xs: 'inline-flex', sm: 'inline-flex' } }}
+            sx={{ ...actionButtonSx, display: { xs: 'inline-flex', sm: 'inline-flex' } }}
           >
             <MoreVertIcon />
           </IconButton>
@@ -259,6 +275,16 @@ export default function TopBar({
             sx: {
               minWidth: 200,
               mt: 1,
+              border: '1px solid',
+              borderColor: 'divider',
+              boxShadow: '0 8px 20px -4px rgba(0,0,0,0.18)',
+              '& .MuiMenuItem-root': {
+                fontSize: '0.74rem',
+                minHeight: 34,
+                mx: 0.5,
+                my: 0.25,
+                borderRadius: '6px',
+              },
             },
           }}
         >

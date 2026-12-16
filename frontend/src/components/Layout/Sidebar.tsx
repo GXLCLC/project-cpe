@@ -74,27 +74,68 @@ export default function Sidebar({ drawerWidth, mobileOpen, desktopOpen, onClose,
 
   const drawer = (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      <Toolbar>
+      <Toolbar sx={{ minHeight: '64px !important', px: 2 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <Typography variant="h6" noWrap component="div" fontWeight={600}>
+          <Box
+            sx={{
+              width: 26,
+              height: 26,
+              borderRadius: '7px',
+              bgcolor: 'text.primary',
+              color: 'background.paper',
+              display: 'grid',
+              placeItems: 'center',
+              fontSize: '0.6rem',
+              fontWeight: 700,
+              letterSpacing: '-0.04em',
+              flex: '0 0 auto',
+            }}
+          >
+            U7
+          </Box>
+          <Typography
+            noWrap
+            component="div"
+            sx={{ fontSize: '0.84rem', fontWeight: 600, letterSpacing: '-0.01em', color: 'text.primary' }}
+          >
             {deviceName}
           </Typography>
         </Box>
       </Toolbar>
       <Divider />
-      <List sx={{ flexGrow: 1 }}>
+      <List sx={{ flexGrow: 1, px: 1, py: 1.25 }}>
         {menuItems.map((item) => {
           const IconComponent = item.icon
+          const selected = location.pathname === item.path
           return (
-            <ListItem key={item.path} disablePadding>
+            <ListItem key={item.path} disablePadding sx={{ mb: 0.25 }}>
               <ListItemButton
-                selected={location.pathname === item.path}
+                selected={selected}
                 onClick={() => handleNavigation(item.path)}
+                sx={{
+                  minHeight: 34,
+                  py: 0.5,
+                  px: 1,
+                  borderRadius: '8px',
+                  color: selected ? 'text.primary' : 'text.secondary',
+                  '&.Mui-selected': {
+                    bgcolor: 'action.selected',
+                    '&:hover': { bgcolor: 'action.selected' },
+                  },
+                  '&:hover': { bgcolor: 'action.hover' },
+                }}
               >
-                <ListItemIcon>
-                  <IconComponent />
+                <ListItemIcon sx={{ minWidth: 30, color: 'inherit' }}>
+                  <IconComponent sx={{ fontSize: 18 }} />
                 </ListItemIcon>
-                <ListItemText primary={item.label} />
+                <ListItemText
+                  primary={item.label}
+                  primaryTypographyProps={{
+                    fontSize: '0.76rem',
+                    fontWeight: selected ? 600 : 500,
+                    letterSpacing: '-0.005em',
+                  }}
+                />
               </ListItemButton>
             </ListItem>
           )
@@ -112,21 +153,21 @@ export default function Sidebar({ drawerWidth, mobileOpen, desktopOpen, onClose,
             gap: 0.5,
             color: 'text.secondary',
             textDecoration: 'none',
-            fontSize: '0.75rem',
+            fontSize: '0.72rem',
             '&:hover': {
-              color: 'primary.main',
+              color: 'text.primary',
             },
           }}
         >
-          <GitHubIcon sx={{ fontSize: 16 }} />
-          <Typography variant="caption" color="inherit">
+          <GitHubIcon sx={{ fontSize: 15 }} />
+          <Typography variant="caption" color="inherit" sx={{ fontSize: '0.68rem' }}>
             GXLCLC/project-cpe
           </Typography>
         </Link>
-        <Typography variant="caption" color="text.disabled" sx={{ display: 'block', mt: 0.5 }}>
+        <Typography variant="caption" color="text.disabled" sx={{ display: 'block', mt: 0.5, fontSize: '0.62rem', fontFamily: 'monospace' }}>
           v{__APP_VERSION__}{buildInfo}
         </Typography>
-        <Typography variant="caption" color="text.disabled" sx={{ display: 'block', mt: 0.5 }}>
+        <Typography variant="caption" color="text.disabled" sx={{ display: 'block', mt: 0.5, fontSize: '0.62rem' }}>
           Copyright 2025 1orz
         </Typography>
       </Box>
@@ -155,6 +196,10 @@ export default function Sidebar({ drawerWidth, mobileOpen, desktopOpen, onClose,
           '& .MuiDrawer-paper': {
             boxSizing: 'border-box',
             width: drawerWidth,
+            bgcolor: 'background.paper',
+            borderRight: '1px solid',
+            borderColor: 'divider',
+            backgroundImage: 'none',
           },
         }}
       >
@@ -171,6 +216,10 @@ export default function Sidebar({ drawerWidth, mobileOpen, desktopOpen, onClose,
             boxSizing: 'border-box',
             width: drawerWidth,
             transition: 'transform 0.3s',
+            bgcolor: 'background.paper',
+            borderRight: '1px solid',
+            borderColor: 'divider',
+            backgroundImage: 'none',
           },
         }}
       >

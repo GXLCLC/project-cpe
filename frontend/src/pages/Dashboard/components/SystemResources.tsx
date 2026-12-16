@@ -1,30 +1,30 @@
-/*
- * @Author: 1orz cloudorzi@gmail.com
- * @Date: 2025-12-10 10:17:25
- * @LastEditors: 1orz cloudorzi@gmail.com
- * @LastEditTime: 2025-12-13 12:44:35
- * @FilePath: /udx710-backend/frontend/src/pages/Dashboard/components/SystemResources.tsx
- * @Description: 
- * 
- * Copyright (c) 2025 by 1orz, All Rights Reserved. 
- */
-import { Box, Card, CardContent, Typography, Stack, LinearProgress, Chip, Tooltip } from '@mui/material'
-import { useEffect, useRef, useState } from 'react'
-import { Speed, Memory, Storage, Thermostat, Usb, Info, Schedule } from '@mui/icons-material'
-import { formatBytes, getCpuColor, getMemoryColor, getTempColor } from '../utils'
-import type { SystemStatsResponse } from '@/api/types'
+import { Box, Card, CardContent, Tooltip, Typography, useTheme } from '@mui/material'
+import { useEffect, useState } from 'react'
+import { Info, Memory as MemoryIcon, Thermostat, Usb } from '@mui/icons-material'
+import { formatBytes } from '../utils'
+import {
+  BentoProgress,
+  MetaChip,
+  StateTag,
+  StatusBadge,
+  THRESHOLD_LABELS,
+  TileHeader,
+  getPercentThresholdState,
+  getTempThresholdState,
+  getWorstThresholdState,
+  useThresholdColor,
+  type ThresholdState,
+} from './bento'
+import type { DiskInfo, SystemStatsResponse } from '@/api/types'
 
 interface SystemResourcesProps {
   systemStats: SystemStatsResponse | null
 }
 
-const PROGRESS_SMOOTH_DURATION_MS = 720
+const clampProgress = (value: number) => (
+  Number.isFinite(value) ? Math.min(Math.max(value, 0), 100) : 0
+)
 
-const easeOutCubic = (value: number) => 1 - Math.pow(1 - value, 3)
-
-const clampProgress = (value: number) => Math.min(Math.max(value, 0), 100)
-
-// 格式化为 UTC+8 时间：yyyy-MM-dd HH:mm:ss
 const formatUtc8Time = (date: Date) => {
   const shifted = new Date(date.getTime() + 8 * 60 * 60 * 1000)
   const pad = (value: number, length = 2) => String(value).padStart(length, '0')
@@ -32,88 +32,123 @@ const formatUtc8Time = (date: Date) => {
     `${pad(shifted.getUTCHours())}:${pad(shifted.getUTCMinutes())}:${pad(shifted.getUTCSeconds())}`
 }
 
-function SmoothLinearProgress({
+const formatLoad = (value?: number) => (
+  typeof value === 'number' && Number.isFinite(value) ? value.toFixed(2) : '-'
+)
+
+function ResourceHead({
+  label,
+  meta,
   value,
-  color,
-  height,
-  borderRadius,
+  state,
 }: {
-  value: number
-  color: 'primary' | 'secondary' | 'error' | 'info' | 'success' | 'warning' | 'inherit'
-  height: number
-  borderRadius: number
+  label: string
+  meta?: string
+  value: string
+  state: ThresholdState
 }) {
-  const targetValue = clampProgress(value)
-  const [displayValue, setDisplayValue] = useState(targetValue)
-  const displayValueRef = useRef(targetValue)
-  const frameRef = useRef<number | undefined>(undefined)
-
-  useEffect(() => {
-    if (frameRef.current !== undefined) {
-      window.cancelAnimationFrame(frameRef.current)
-    }
-
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const startValue = displayValueRef.current
-
-    if (reduceMotion) {
-      displayValueRef.current = targetValue
-      frameRef.current = window.requestAnimationFrame(() => {
-        setDisplayValue(targetValue)
-        frameRef.current = undefined
-      })
-      return () => {
-        if (frameRef.current !== undefined) {
-          window.cancelAnimationFrame(frameRef.current)
-          frameRef.current = undefined
-        }
-      }
-    }
-
-    const startedAt = performance.now()
-
-    const animate = (now: number) => {
-      const progress = easeOutCubic(Math.min((now - startedAt) / PROGRESS_SMOOTH_DURATION_MS, 1))
-      const nextValue = startValue + (targetValue - startValue) * progress
-      displayValueRef.current = nextValue
-      setDisplayValue(nextValue)
-
-      if (progress < 1) {
-        frameRef.current = window.requestAnimationFrame(animate)
-      } else {
-        displayValueRef.current = targetValue
-        setDisplayValue(targetValue)
-        frameRef.current = undefined
-      }
-    }
-
-    frameRef.current = window.requestAnimationFrame(animate)
-
-    return () => {
-      if (frameRef.current !== undefined) {
-        window.cancelAnimationFrame(frameRef.current)
-        frameRef.current = undefined
-      }
-    }
-  }, [targetValue])
-
+  const color = useThresholdColor(state)
   return (
-    <LinearProgress
-      variant="determinate"
-      value={displayValue}
-      color={color}
-      sx={{
-        height,
-        borderRadius,
-        '& .MuiLinearProgress-bar': {
-          transition: 'none',
-        },
-      }}
-    />
+    <Box
+      display="flex"
+      alignItems="center"
+      justifyContent="space-between"
+      gap={0.75}
+      sx={{ mb: '4px', minWidth: 0 }}
+    >
+      <Box display="inline-flex" alignItems="baseline" gap="6px" sx={{ minWidth: 0 }}>
+        <Typography
+          component="span"
+          sx={{ fontSize: '0.72rem', fontWeight: 600, color: 'text.primary', whiteSpace: 'nowrap', lineHeight: 1.2 }}
+        >
+          {label}
+        </Typography>
+        {meta && (
+          <Typography
+            component="span"
+            noWrap
+            sx={{ fontSize: '0.6rem', color: 'text.secondary', lineHeight: 1.2, minWidth: 0 }}
+          >
+            {meta}
+          </Typography>
+        )}
+      </Box>
+      <Box display="inline-flex" alignItems="center" gap="5px" sx={{ flex: '0 0 auto' }}>
+        <StateTag state={state} />
+        <Typography
+          component="span"
+          sx={{
+            fontSize: '0.72rem',
+            fontWeight: 600,
+            color,
+            lineHeight: 1.2,
+            fontVariantNumeric: 'tabular-nums',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {value}
+        </Typography>
+      </Box>
+    </Box>
+  )
+}
+
+function DiskRow({ disk }: { disk: DiskInfo }) {
+  const pct = clampProgress(disk.used_percent)
+  const state = getPercentThresholdState(pct)
+  const color = useThresholdColor(state)
+  return (
+    <Box sx={{ minWidth: 0 }}>
+      <Box
+        display="flex"
+        alignItems="center"
+        justifyContent="space-between"
+        gap="6px"
+        sx={{ mb: '3px', minWidth: 0 }}
+      >
+        <Typography
+          component="span"
+          noWrap
+          title={disk.mount_point}
+          sx={{
+            fontSize: '0.62rem',
+            fontWeight: 550,
+            fontFamily: '"Geist Mono", "Cascadia Mono", Consolas, monospace',
+            color: 'text.primary',
+            lineHeight: 1.2,
+            minWidth: 0,
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+          }}
+        >
+          {disk.mount_point}
+        </Typography>
+        <Box display="inline-flex" alignItems="center" gap="5px" sx={{ flex: '0 0 auto' }}>
+          <Typography
+            component="span"
+            noWrap
+            sx={{
+              fontSize: '0.6rem',
+              color: 'text.secondary',
+              fontVariantNumeric: 'tabular-nums',
+              lineHeight: 1.2,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <Box component="span" sx={{ color, fontWeight: 600 }}>{pct.toFixed(0)}%</Box>
+            {' · '}
+            {formatBytes(disk.used_bytes)} / {formatBytes(disk.total_bytes)}
+          </Typography>
+          <StateTag state={state} />
+        </Box>
+      </Box>
+      <BentoProgress value={pct} state={state} height={4} />
+    </Box>
   )
 }
 
 export function SystemResources({ systemStats }: SystemResourcesProps) {
+  const theme = useTheme()
   const [now, setNow] = useState(() => new Date())
 
   useEffect(() => {
@@ -121,16 +156,29 @@ export function SystemResources({ systemStats }: SystemResourcesProps) {
     return () => window.clearInterval(timer)
   }, [])
 
-  // 获取主温度
-  const getMainTemp = () => {
-    if (systemStats?.temperature && systemStats.temperature.length > 0) {
-      const socSensor = systemStats.temperature.find(s => s.type.includes('soc'))
-      return socSensor?.temperature || systemStats.temperature[0].temperature
-    }
-    return null
-  }
+  const cpuPercent = clampProgress(systemStats?.cpu_load?.load_percent ?? 0)
+  const memoryPercent = clampProgress(systemStats?.memory?.used_percent ?? 0)
+  const cpuState = getPercentThresholdState(cpuPercent)
+  const memoryState = getPercentThresholdState(memoryPercent)
 
-  const mainTemp = getMainTemp()
+  const allDisks = systemStats?.disk ?? []
+  const nonTmpfs = allDisks.filter((disk) => disk.fs_type !== 'tmpfs')
+  const visibleDisks = nonTmpfs.length > 0 ? nonTmpfs : allDisks
+  const diskStates = visibleDisks.map((disk) => getPercentThresholdState(disk.used_percent))
+  const overallState = getWorstThresholdState([cpuState, memoryState, ...diskStates])
+
+  const temperatureSensors = systemStats?.temperature ?? []
+  const mainTemp = (() => {
+    if (temperatureSensors.length === 0) return null
+    const socSensor = temperatureSensors.find((sensor) => sensor.type.includes('soc'))
+    return socSensor?.temperature ?? temperatureSensors[0].temperature
+  })()
+  const tempState = mainTemp !== null ? getTempThresholdState(mainTemp) : 'ok'
+  const tempColor = useThresholdColor(tempState)
+
+  const cpuLoad = systemStats?.cpu_load
+  const uptime = systemStats?.uptime?.uptime_formatted || '-'
+  const usbMode = systemStats?.usb_mode
 
   return (
     <Card sx={{ height: '100%', minHeight: 0 }}>
@@ -141,95 +189,63 @@ export function SystemResources({ systemStats }: SystemResourcesProps) {
           boxSizing: 'border-box',
           display: 'flex',
           flexDirection: 'column',
-          '&:last-child': { pb: 2 },
+          p: '14px !important',
         }}
       >
-        <Stack spacing={1.25} sx={{ flex: 1, minHeight: 0, justifyContent: 'space-between' }}>
-          <Typography variant="subtitle2" color="text.secondary" sx={{ flex: '0 0 auto' }}>
-            时间
+        <TileHeader
+          icon={<MemoryIcon />}
+          title="系统资源"
+          marginBottom={0.75}
+          right={<StatusBadge state={overallState}>{THRESHOLD_LABELS[overallState]}</StatusBadge>}
+        />
+
+        <Box
+          display="flex"
+          alignItems="center"
+          justifyContent="space-between"
+          gap={1}
+          sx={{ mb: 0.75, color: 'text.secondary', fontSize: '0.6rem', lineHeight: 1.25 }}
+        >
+          <Typography component="span" noWrap sx={{ fontSize: 'inherit', fontVariantNumeric: 'tabular-nums' }}>
+            本地时间 {formatUtc8Time(now)}
           </Typography>
-
-          {/* 本地时间 */}
-          <Box display="flex" justifyContent="space-between" alignItems="center" gap={1}>
-            <Box display="flex" alignItems="center" gap={0.5} sx={{ flexShrink: 0 }}>
-              <Schedule fontSize="small" color="action" />
-              <Typography variant="caption" color="text.secondary">本地时间</Typography>
-            </Box>
-            <Typography
-              variant="caption"
-              fontWeight="medium"
-              noWrap
-              sx={{ fontVariantNumeric: 'tabular-nums', fontSize: '0.68rem' }}
-            >
-              {formatUtc8Time(now)}
-            </Typography>
-          </Box>
-
-          {/* 运行时间 */}
-          <Box display="flex" justifyContent="space-between" alignItems="center" gap={1}>
-            <Box display="flex" alignItems="center" gap={0.5} sx={{ flexShrink: 0 }}>
-              <Schedule fontSize="small" color="action" />
-              <Typography variant="caption" color="text.secondary">运行时间</Typography>
-            </Box>
-            <Typography variant="caption" fontWeight="medium" noWrap sx={{ fontVariantNumeric: 'tabular-nums', fontSize: '0.68rem' }}>
-              {systemStats?.uptime?.uptime_formatted || '-'}
-            </Typography>
-          </Box>
-
-          <Typography variant="subtitle2" color="text.secondary" sx={{ flex: '0 0 auto', pt: 0.25 }}>
-            系统资源
+          <Typography component="span" noWrap sx={{ fontSize: 'inherit', whiteSpace: 'nowrap' }}>
+            运行 {uptime}
           </Typography>
+        </Box>
 
-          {/* CPU 负载 */}
+        <Box
+          sx={{
+            flex: 1,
+            minHeight: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '7px',
+            overflow: 'hidden',
+          }}
+        >
           <Box>
-            <Box display="flex" justifyContent="space-between" alignItems="center" mb={0.5}>
-              <Box display="flex" alignItems="center" gap={0.5}>
-                <Speed fontSize="small" color="action" />
-                <Typography variant="caption" color="text.secondary">
-                  CPU ({systemStats?.cpu_load?.core_count || '-'}核)
-                </Typography>
-              </Box>
-              <Typography variant="caption" fontWeight="medium">
-                {systemStats?.cpu_load ? `${systemStats.cpu_load.load_percent.toFixed(0)}%` : '-'}
-              </Typography>
-            </Box>
-            <SmoothLinearProgress
-              value={systemStats?.cpu_load?.load_percent || 0}
-              color={getCpuColor(systemStats?.cpu_load?.load_percent || 0)}
-              height={4}
-              borderRadius={2}
+            <ResourceHead
+              label="CPU"
+              meta={`${cpuLoad?.core_count ?? '-'} 核 · 负载 ${formatLoad(cpuLoad?.load_1min)} / ${formatLoad(cpuLoad?.load_5min)} / ${formatLoad(cpuLoad?.load_15min)}`}
+              value={`${cpuPercent.toFixed(0)}%`}
+              state={cpuState}
             />
-            <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.65rem' }}>
-              负载: {systemStats?.cpu_load?.load_1min.toFixed(2) || '-'} / {systemStats?.cpu_load?.load_5min.toFixed(2) || '-'} / {systemStats?.cpu_load?.load_15min.toFixed(2) || '-'}
-            </Typography>
+            <BentoProgress value={cpuPercent} state={cpuState} height={6} />
           </Box>
 
-          {/* 内存 */}
           <Box>
-            <Box display="flex" justifyContent="space-between" alignItems="center" mb={0.5}>
-              <Box display="flex" alignItems="center" gap={0.5}>
-                <Memory fontSize="small" color="action" />
-                <Typography variant="caption" color="text.secondary">内存</Typography>
-              </Box>
-              <Typography variant="caption" fontWeight="medium">
-                {systemStats?.memory ? `${systemStats.memory.used_percent.toFixed(0)}%` : '-'}
-              </Typography>
-            </Box>
-            <SmoothLinearProgress
-              value={systemStats?.memory?.used_percent || 0}
-              color={getMemoryColor(systemStats?.memory?.used_percent || 0)}
-              height={4}
-              borderRadius={2}
-            />
+            <ResourceHead label="内存" value={`${memoryPercent.toFixed(0)}%`} state={memoryState} />
+            <BentoProgress value={memoryPercent} state={memoryState} height={6} />
             {systemStats?.memory && (
               <Typography
-                variant="caption"
-                color="text.secondary"
+                component="div"
+                noWrap
                 sx={{
-                  display: 'block',
-                  mt: 0.5,
-                  fontSize: '0.65rem',
-                  lineHeight: 1.4,
+                  mt: '3px',
+                  fontSize: '0.6rem',
+                  lineHeight: 1.25,
+                  color: 'text.secondary',
                   fontVariantNumeric: 'tabular-nums',
                 }}
               >
@@ -238,80 +254,60 @@ export function SystemResources({ systemStats }: SystemResourcesProps) {
             )}
           </Box>
 
-          {/* 磁盘空间 */}
-          {systemStats?.disk && systemStats.disk.length > 0 && (
+          {visibleDisks.length > 0 && (
             <Box>
-              <Box display="flex" alignItems="center" gap={0.5} mb={0.5}>
-                <Storage fontSize="small" color="action" />
-                <Typography variant="caption" color="text.secondary">磁盘</Typography>
+              <Box display="flex" alignItems="center" justifyContent="space-between" sx={{ mb: '4px' }}>
+                <Typography component="span" sx={{ fontSize: '0.68rem', fontWeight: 600, color: 'text.primary', lineHeight: 1.2 }}>
+                  磁盘
+                </Typography>
+                {allDisks.length > visibleDisks.length && (
+                  <Typography component="span" sx={{ fontSize: '0.58rem', color: 'text.secondary', lineHeight: 1.2 }}>
+                    已略过 {allDisks.length - visibleDisks.length} 个临时挂载
+                  </Typography>
+                )}
               </Box>
-              {systemStats.disk.map((disk, idx) => (
-                <Box key={idx} sx={{ mb: idx < systemStats.disk.length - 1 ? 0.5 : 0 }}>
-                  <Box display="flex" justifyContent="space-between" alignItems="center" mb={0.25} sx={{ minWidth: 0 }}>
-                    <Typography
-                      variant="caption"
-                      color="text.secondary"
-                      noWrap
-                      sx={{ fontSize: '0.65rem', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', mr: 1 }}
-                    >
-                      {disk.mount_point}
-                    </Typography>
-                    <Typography
-                      variant="caption"
-                      sx={{ fontSize: '0.65rem', flexShrink: 0, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}
-                    >
-                      {formatBytes(disk.used_bytes)} / {formatBytes(disk.total_bytes)} ({disk.used_percent.toFixed(0)}%)
-                    </Typography>
-                  </Box>
-                  <SmoothLinearProgress
-                    value={disk.used_percent}
-                    color={getMemoryColor(disk.used_percent)}
-                    height={3}
-                    borderRadius={1.5}
-                  />
-                </Box>
-              ))}
+              <Box display="flex" flexDirection="column" gap="5px">
+                {visibleDisks.map((disk) => (
+                  <DiskRow key={`${disk.mount_point}-${disk.fs_type}`} disk={disk} />
+                ))}
+              </Box>
             </Box>
           )}
+        </Box>
 
-          {/* 温度 */}
-          <Box display="flex" justifyContent="space-between" alignItems="center">
-            <Box display="flex" alignItems="center" gap={0.5}>
-              <Thermostat fontSize="small" color="action" />
-              <Typography variant="caption" color="text.secondary">温度</Typography>
+        <Box
+          display="flex"
+          alignItems="center"
+          gap="6px"
+          sx={{ mt: 'auto', pt: 0.75, flexWrap: 'wrap', flex: '0 0 auto' }}
+        >
+          <MetaChip>
+            <Thermostat sx={{ fontSize: 12, color: tempState === 'ok' ? 'text.secondary' : tempColor }} />
+            温度
+            <Box
+              component="span"
+              sx={{
+                fontWeight: 550,
+                color: mainTemp === null || tempState === 'ok' ? 'text.primary' : tempColor,
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              {mainTemp !== null ? `${mainTemp.toFixed(0)}°C` : '-'}
             </Box>
-            {mainTemp !== null ? (
-              <Chip
-                label={`${mainTemp.toFixed(0)}°C`}
-                size="small"
-                color={getTempColor(mainTemp)}
-              />
-            ) : (
-              <Typography variant="caption">-</Typography>
+          </MetaChip>
+          <MetaChip>
+            <Usb sx={{ fontSize: 12 }} />
+            USB
+            <Box component="span" sx={{ fontWeight: 550, color: 'text.primary' }}>
+              {usbMode?.current_mode_name || 'N/A'}
+            </Box>
+            {usbMode?.needs_reboot && (
+              <Tooltip title="需要重启生效">
+                <Info sx={{ fontSize: 12, color: theme.palette.warning.main }} />
+              </Tooltip>
             )}
-          </Box>
-
-          {/* USB 模式 */}
-          <Box display="flex" justifyContent="space-between" alignItems="center">
-            <Box display="flex" alignItems="center" gap={0.5}>
-              <Usb fontSize="small" color="action" />
-              <Typography variant="caption" color="text.secondary">USB 模式</Typography>
-            </Box>
-            <Box display="flex" alignItems="center" gap={0.5}>
-              <Chip
-                label={systemStats?.usb_mode?.current_mode_name || 'N/A'}
-                size="small"
-                color="primary"
-                variant="outlined"
-              />
-              {systemStats?.usb_mode?.needs_reboot && (
-                <Tooltip title="需要重启生效">
-                  <Info fontSize="small" color="warning" />
-                </Tooltip>
-              )}
-            </Box>
-          </Box>
-        </Stack>
+          </MetaChip>
+        </Box>
       </CardContent>
     </Card>
   )

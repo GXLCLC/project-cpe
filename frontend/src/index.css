@@ -76,3 +76,17 @@ button:focus-visible {
     background-color: #f9f9f9;
   }
 }
+
+/* Bento 仪表盘阈值状态：危险态轻微呼吸（仅作用于填充条 / 徽标圆点） */
+@keyframes status-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.68; }
+}
+.status-breathe {
+  animation: status-breathe 2.8s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .status-breathe {
+    animation: none !important;
+  }
+}

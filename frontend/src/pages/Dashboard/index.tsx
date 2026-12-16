@@ -9,7 +9,7 @@
  * Copyright (c) 2025 by 1orz, All Rights Reserved. 
  */
 import type { ReactNode } from 'react'
-import { Box, CircularProgress } from '@mui/material'
+import { Box, CircularProgress, Typography } from '@mui/material'
 import Grid from '@mui/material/Grid'
 import { useRefreshInterval } from '@/contexts/RefreshContext'
 import { useDashboardLayout } from '@/contexts/DashboardLayoutContext'
@@ -51,6 +51,9 @@ export default function Dashboard() {
         airplaneMode={data.airplaneMode}
         imsStatus={data.imsStatus}
         roaming={data.roaming}
+        dataStatus={data.dataStatus}
+        simInfo={data.simInfo}
+        systemStats={data.systemStats}
       />
     ),
     quick: (
@@ -89,11 +92,32 @@ export default function Dashboard() {
     <Box>
       <ErrorSnackbar error={error} onClose={() => setError(null)} />
 
+      <Box sx={{ pt: 0.5, pb: 2 }}>
+        <Typography
+          component="h1"
+          sx={{
+            fontSize: { xs: '1.4rem', sm: '1.6rem' },
+            fontWeight: 650,
+            letterSpacing: '-0.03em',
+            lineHeight: 1.15,
+            color: 'text.primary',
+          }}
+        >
+          控制台
+        </Typography>
+        <Typography
+          component="p"
+          sx={{ m: '5px 0 0', fontSize: '0.76rem', color: 'text.secondary', lineHeight: 1.4 }}
+        >
+          UDX710 · 5G CPE 运行状态与实时流量概览
+        </Typography>
+      </Box>
+
       <DashboardLayoutGrid
         items={dashboardItems}
       />
 
-      <Grid container spacing={2}>
+      <Grid container spacing={2} sx={{ mt: 0.5 }}>
         <Grid size={12}>
           <CellInfo cellsInfo={data.cellsInfo} />
         </Grid>

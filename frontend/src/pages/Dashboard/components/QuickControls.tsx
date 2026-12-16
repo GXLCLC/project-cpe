@@ -1,15 +1,6 @@
-/*
- * @Author: 1orz cloudorzi@gmail.com
- * @Date: 2025-12-10 10:16:54
- * @LastEditors: 1orz cloudorzi@gmail.com
- * @LastEditTime: 2025-12-13 12:44:28
- * @FilePath: /udx710-backend/frontend/src/pages/Dashboard/components/QuickControls.tsx
- * @Description: 
- * 
- * Copyright (c) 2025 by 1orz, All Rights Reserved. 
- */
-import { Box, Card, CardContent, Typography, Stack, Switch, Chip } from '@mui/material'
-import { NetworkCheck, FlightTakeoff, TravelExplore } from '@mui/icons-material'
+import { Box, Card, CardContent, Typography, useTheme } from '@mui/material'
+import { Tune } from '@mui/icons-material'
+import { BentoSwitch, TileHeader } from './bento'
 import type { AirplaneModeResponse, RoamingResponse } from '@/api/types'
 
 interface QuickControlsProps {
@@ -19,6 +10,53 @@ interface QuickControlsProps {
   onToggleData: () => void
   onToggleAirplaneMode: () => void
   onToggleRoaming: () => void
+}
+
+interface QuickRowProps {
+  label: string
+  active: boolean
+  hint?: string
+  onToggle: () => void
+}
+
+function QuickRow({ label, active, hint, onToggle }: QuickRowProps) {
+  const theme = useTheme()
+  return (
+    <Box
+      display="flex"
+      alignItems="center"
+      justifyContent="space-between"
+      gap={1}
+      sx={{ minHeight: 24 }}
+    >
+      <Box display="inline-flex" alignItems="baseline" gap="6px" sx={{ minWidth: 0 }}>
+        <Typography
+          component="span"
+          sx={{
+            fontSize: '0.78rem',
+            fontWeight: 500,
+            color: theme.palette.text.primary,
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {label}
+        </Typography>
+        {hint && (
+          <Typography
+            component="span"
+            sx={{
+              fontSize: '0.62rem',
+              color: theme.palette.text.secondary,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {hint}
+          </Typography>
+        )}
+      </Box>
+      <BentoSwitch checked={active} onChange={onToggle} />
+    </Box>
+  )
 }
 
 export function QuickControls({
@@ -38,56 +76,39 @@ export function QuickControls({
           boxSizing: 'border-box',
           display: 'flex',
           flexDirection: 'column',
-          '&:last-child': { pb: 2 },
+          p: '16px !important',
         }}
       >
-        <Typography variant="subtitle2" color="text.secondary" gutterBottom sx={{ flex: '0 0 auto' }}>
-          快捷控制
-        </Typography>
-        <Stack spacing={1} sx={{ flex: 1, minHeight: 0, justifyContent: 'space-evenly' }}>
-          {/* 数据连接 */}
-          <Box display="flex" alignItems="center" justifyContent="space-between">
-            <Box display="flex" alignItems="center" gap={1}>
-              <NetworkCheck color={dataStatus ? 'success' : 'disabled'} />
-              <Typography variant="body2">数据连接</Typography>
-            </Box>
-            <Switch
-              checked={dataStatus}
-              onChange={onToggleData}
-              color="success"
-              size="small"
-            />
-          </Box>
-          {/* 漫游数据 */}
-          <Box display="flex" alignItems="center" justifyContent="space-between">
-            <Box display="flex" alignItems="center" gap={1}>
-              <TravelExplore color={roaming?.roaming_allowed ? 'info' : 'disabled'} />
-              <Typography variant="body2">漫游数据</Typography>
-              {roaming?.is_roaming && (
-                <Chip label="漫游中" size="small" color="warning" sx={{ height: 18, fontSize: '0.65rem' }} />
-              )}
-            </Box>
-            <Switch
-              checked={roaming?.roaming_allowed || false}
-              onChange={onToggleRoaming}
-              color="info"
-              size="small"
-            />
-          </Box>
-          {/* 飞行模式 */}
-          <Box display="flex" alignItems="center" justifyContent="space-between">
-            <Box display="flex" alignItems="center" gap={1}>
-              <FlightTakeoff color={airplaneMode?.enabled ? 'warning' : 'disabled'} />
-              <Typography variant="body2">飞行模式</Typography>
-            </Box>
-            <Switch
-              checked={airplaneMode?.enabled || false}
-              onChange={onToggleAirplaneMode}
-              color="warning"
-              size="small"
-            />
-          </Box>
-        </Stack>
+        <TileHeader icon={<Tune />} title="快捷控制" marginBottom={0.75} />
+        <Box
+          sx={{
+            flex: 1,
+            minHeight: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-evenly',
+            gap: 0.25,
+          }}
+        >
+          <QuickRow
+            label="数据连接"
+            active={dataStatus}
+            hint={dataStatus ? '开启' : '关闭'}
+            onToggle={onToggleData}
+          />
+          <QuickRow
+            label="漫游数据"
+            active={roaming?.roaming_allowed || false}
+            hint={roaming?.is_roaming ? '漫游中' : roaming?.roaming_allowed ? '开启' : '关闭'}
+            onToggle={onToggleRoaming}
+          />
+          <QuickRow
+            label="飞行模式"
+            active={airplaneMode?.enabled || false}
+            hint={airplaneMode?.enabled ? '开启' : '关闭'}
+            onToggle={onToggleAirplaneMode}
+          />
+        </Box>
       </CardContent>
     </Card>
   )
