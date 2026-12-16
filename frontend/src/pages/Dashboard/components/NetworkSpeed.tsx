@@ -12,7 +12,7 @@ import { Box, Card, CardContent, Typography, Chip, Paper, useTheme, type Theme }
 import { useMemo, type ReactNode } from 'react'
 import { alpha } from '@/utils/theme'
 import { Speed, ArrowDownward, ArrowUpward } from '@mui/icons-material'
-import { formatBytes, formatSpeed } from '../utils'
+import { formatBytes } from '../utils'
 import { SPEED_TREND_WINDOW_MS, type InterfaceSpeedHistory } from '../hooks/useDashboardData'
 import { useRefreshInterval } from '@/contexts/RefreshContext'
 import type { NetworkSpeed as NetworkSpeedModel, SystemStatsResponse } from '@/api/types'
@@ -28,11 +28,27 @@ interface SmoothNetworkInterface extends NetworkSpeedModel {
 }
 
 const TREND_WINDOW_LABEL = '60 秒趋势'
-const SPEED_UNITS = ['B/s', 'KB/s', 'MB/s', 'GB/s']
+// 速率显示/坐标轴最低单位统一为 KB/s（不显示 B/s）
+const SPEED_UNITS = ['KB/s', 'MB/s', 'GB/s'] as const
+// 低于 1 KB/s 的瞬时速率：仅在交给趋势图绘制时按 0 处理
+const INSTANT_SPEED_THRESHOLD_BPS = 1024
 
+const formatCompactNumber = (value: number, decimals = 1) => String(Number(value.toFixed(decimals)))
+
+// 展示用速率：最低单位为 KB/s
 const splitSpeed = (bytesPerSec: number) => {
-  const [value, ...unit] = formatSpeed(bytesPerSec).split(' ')
-  return { value, unit: unit.join(' ') }
+  const normalized = Math.max(bytesPerSec, 0)
+  if (normalized >= 1024 ** 3) {
+    return { value: formatCompactNumber(normalized / 1024 ** 3), unit: 'GB/s' }
+  }
+  if (normalized >= 1024 ** 2) {
+    return { value: formatCompactNumber(normalized / 1024 ** 2), unit: 'MB/s' }
+  }
+  const speedInKb = normalized / 1024
+  return {
+    value: speedInKb === 0 ? '0' : formatCompactNumber(speedInKb, speedInKb < 10 ? 2 : 1),
+    unit: 'KB/s',
+  }
 }
 
 const padToLatest = (data: number[], length: number) => (
@@ -41,39 +57,32 @@ const padToLatest = (data: number[], length: number) => (
     : [...Array.from({ length: length - data.length }, () => 0), ...data]
 )
 
-// 取「整」步长：1 / 2 / 2.5 / 5 / 10 × 10^n
-const niceStep = (raw: number) => {
-  if (!(raw > 0)) return 1
-  const exponent = Math.floor(Math.log10(raw))
-  const fraction = raw / 10 ** exponent
-  const niceFraction = fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 2.5 ? 2.5 : fraction <= 5 ? 5 : 10
-  return niceFraction * 10 ** exponent
-}
-
 interface SpeedAxisTick {
   label: string
   y: number
 }
 
-// 纵轴 4 段：0 / 1/3 / 2/3 / 100%，步长 = 最高网速 / 3 向上取整到可读数值
+// 纵轴 4 刻度：0 / 1/3 / 2/3 / 100%；顶格严格等于 60 秒内实际最高瞬时速率
+// （例如峰值 28 MB/s → 0、9.33、18.67、28 MB/s），不额外向上取整增加刻度
 const buildSpeedAxis = (peakBytesPerSec: number) => {
-  let unitIndex = 0
-  if (peakBytesPerSec > 0) {
-    unitIndex = Math.min(
-      Math.floor(Math.log(peakBytesPerSec) / Math.log(1024)),
-      SPEED_UNITS.length - 1
-    )
-  }
-  const scale = 1024 ** unitIndex
-  const peakInUnit = peakBytesPerSec / scale
-  const step = niceStep(Math.max(peakInUnit, 3) / 3)
-  const maxInUnit = step * 3
-  const ticks: SpeedAxisTick[] = [0, 1, 2, 3].map((index) => ({
-    label: `${Number((step * index).toFixed(2))} ${SPEED_UNITS[unitIndex]}`,
-    y: 100 - index * (100 / 3),
-  }))
+  const unitIndex = peakBytesPerSec >= 1024 ** 3
+    ? 2
+    : peakBytesPerSec >= 1024 ** 2
+      ? 1
+      : 0
+  const unitScale = 1024 ** (unitIndex + 1)
+  const peakInUnit = peakBytesPerSec / unitScale
+  // 60 秒内均为 0（或全部低于阈值）时给 3 KB/s 基础量程，避免 4 个刻度都是 0
+  const maxInUnit = peakInUnit > 0 ? peakInUnit : 3
+  const ticks: SpeedAxisTick[] = [0, 1, 2, 3].map((index) => {
+    const value = (maxInUnit * index) / 3
+    return {
+      label: `${String(Number(value.toFixed(2)))} ${SPEED_UNITS[unitIndex]}`,
+      y: 100 - index * (100 / 3),
+    }
+  })
 
-  return { maxBytesPerSec: maxInUnit * scale, ticks }
+  return { maxBytesPerSec: maxInUnit * unitScale, ticks }
 }
 
 const X_AXIS_LABELS = [
@@ -135,8 +144,12 @@ function DualSpeedChart({
     if (rawLength < 2) return null
 
     const slots = Math.max(2, windowPoints)
-    const rx = padToLatest(rxData, rawLength).slice(-slots)
-    const tx = padToLatest(txData, rawLength).slice(-slots)
+    // 仅在绘制趋势图前做瞬时速率阈值过滤：低于 1 KB/s 按 0 处理；不回写历史与累计流量
+    const filterInstantSpeeds = (data: number[]) => (
+      data.map((value) => (value < INSTANT_SPEED_THRESHOLD_BPS ? 0 : value))
+    )
+    const rx = filterInstantSpeeds(padToLatest(rxData, rawLength).slice(-slots))
+    const tx = filterInstantSpeeds(padToLatest(txData, rawLength).slice(-slots))
     const length = Math.max(rx.length, tx.length)
     const peak = Math.max(...rx, ...tx, 0)
     const axis = buildSpeedAxis(peak)
@@ -186,7 +199,7 @@ function DualSpeedChart({
               color="text.secondary"
               sx={{
                 position: 'absolute',
-                right: 6,
+                right: 4,
                 top: `${tick.y}%`,
                 transform: 'translateY(-50%)',
                 fontSize: '0.68rem',
