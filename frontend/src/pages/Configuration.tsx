@@ -388,7 +388,7 @@ export default function ConfigurationPage() {
     <Box>
       {/* 页面标题 */}
       <Box mb={3}>
-        <Typography variant="h4" gutterBottom fontWeight={600}>
+        <Typography variant="h5" gutterBottom fontWeight={600}>
           系统配置
         </Typography>
         <Typography variant="body2" color="text.secondary">

@@ -7,7 +7,7 @@ export type DashboardStaticCardId =
   | 'status'
   | 'quick'
   | 'connection'
-  | 'sim'
+  | 'sms'
   | 'resources'
   | 'speed'
   | 'temperature'
@@ -54,8 +54,10 @@ interface DashboardLayoutContextType {
   resetLayout: () => void
 }
 
-const DASHBOARD_LAYOUT_STORAGE_KEY = 'udx710-dashboard-layout-v7'
+const DASHBOARD_LAYOUT_STORAGE_KEY = 'udx710-dashboard-layout-v9'
 const LEGACY_DASHBOARD_LAYOUT_STORAGE_KEYS = [
+  'udx710-dashboard-layout-v8',
+  'udx710-dashboard-layout-v7',
   'udx710-dashboard-layout-v6',
   'udx710-dashboard-layout-v5',
   'udx710-dashboard-layout-v4',
@@ -71,26 +73,26 @@ const SYSTEM_RESOURCES_DEFAULT_SIZE = { w: 4, h: 5 }
 const CUSTOM_WIDGET_DEFAULT_SIZE = { w: 2, h: 2 }
 const CUSTOM_WIDGET_MIN_SIZE = { w: 1, h: 1 }
 
-// Bento 满铺布局（12 列）：参考 Bento Grid × shadcn/ui 方向
-// 左上：5G 网络 Hero 6×4
-// 右上：快捷控制 3×2 + 连接质量 3×2，其下 SIM 卡信息 6×2（底边与 Hero 对齐）
+// Bento 满铺布局（12 列，3.5.2 紧凑版）
+// 顶部三张卡：5G 网络 Hero 6×2｜连接质量 3×2｜快捷控制 3×2（快捷控制与连接质量位置互换）
 // 中部：实时网速 8×5 + 系统资源 4×5
+// 短信快捷 12×2（位于实时网速下方、温度监控上方）
 // 底部：温度监控 12×2
 export const DEFAULT_DASHBOARD_LAYOUT: DashboardLayoutItem[] = [
-  { id: 'status', x: 0, y: 0, w: 6, h: 4, minW: 4, minH: 3 },
-  { id: 'quick', x: 6, y: 0, w: 3, h: 2, minW: 3, minH: 2 },
-  { id: 'connection', x: 9, y: 0, w: 3, h: 2, minW: 3, minH: 2 },
-  { id: 'sim', x: 6, y: 2, w: 6, h: 2, minW: 4, minH: 2 },
+  { id: 'status', x: 0, y: 0, w: 6, h: 2, minW: 4, minH: 2 },
+  { id: 'connection', x: 6, y: 0, w: 3, h: 2, minW: 3, minH: 2 },
+  { id: 'quick', x: 9, y: 0, w: 3, h: 2, minW: 3, minH: 2 },
+  { id: 'speed', x: 0, y: 2, w: 8, h: 5, minW: 5, minH: 5 },
   {
     id: 'resources',
     x: 8,
-    y: 4,
+    y: 2,
     w: SYSTEM_RESOURCES_DEFAULT_SIZE.w,
     h: SYSTEM_RESOURCES_DEFAULT_SIZE.h,
     minW: SYSTEM_RESOURCES_DEFAULT_SIZE.w,
     minH: 4,
   },
-  { id: 'speed', x: 0, y: 4, w: 8, h: 5, minW: 5, minH: 5 },
+  { id: 'sms', x: 0, y: 7, w: 12, h: 2, minW: 6, minH: 2 },
   { id: 'temperature', x: 0, y: 9, w: 12, h: 2, minW: 6, minH: 2 },
 ]
 
@@ -165,6 +167,26 @@ const LEGACY_DEFAULT_LAYOUTS: Array<Record<string, { x: number; y: number; w: nu
     resources: { x: 9, y: 0, w: 3, h: 8 },
     speed: { x: 0, y: 3, w: 9, h: 5 },
     temperature: { x: 0, y: 8, w: 12, h: 1 },
+  },
+  // v7 / 3.5.0-test 默认布局（状态 6×4，SIM 6×2，网速 8×5，资源 4×5，温度 y9）
+  {
+    status: { x: 0, y: 0, w: 6, h: 4 },
+    quick: { x: 6, y: 0, w: 3, h: 2 },
+    connection: { x: 9, y: 0, w: 3, h: 2 },
+    sim: { x: 6, y: 2, w: 6, h: 2 },
+    resources: { x: 8, y: 4, w: 4, h: 5 },
+    speed: { x: 0, y: 4, w: 8, h: 5 },
+    temperature: { x: 0, y: 9, w: 12, h: 2 },
+  },
+  // v8 / 3.5.1-test 默认布局（Hero 6×3，快捷/连接 3×2，SIM 6×1，网速 8×5，资源 4×5，温度 y8）
+  {
+    status: { x: 0, y: 0, w: 6, h: 3 },
+    quick: { x: 6, y: 0, w: 3, h: 2 },
+    connection: { x: 9, y: 0, w: 3, h: 2 },
+    sim: { x: 6, y: 2, w: 6, h: 1 },
+    resources: { x: 8, y: 3, w: 4, h: 5 },
+    speed: { x: 0, y: 3, w: 8, h: 5 },
+    temperature: { x: 0, y: 8, w: 12, h: 2 },
   },
 ]
 

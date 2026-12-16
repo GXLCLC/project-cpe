@@ -321,19 +321,56 @@ export default function SMSPage() {
       )}
 
       {/* 操作栏 */}
-      <Box display="flex" justifyContent="space-between" alignItems="center" px={2} pb={1}>
-        <Typography variant="subtitle1" fontWeight={600}>
+      <Box display="flex" justifyContent="space-between" alignItems="center" gap={1} px={2} pb={1}>
+        <Typography variant="subtitle1" fontWeight={600} whiteSpace="nowrap">
           对话 ({conversations.length})
         </Typography>
-        <Box display="flex" gap={0.5}>
-          <IconButton size="small" color="primary" onClick={() => setNewChatDialogOpen(true)}>
-            <Add />
-          </IconButton>
-          <IconButton size="small" color="primary" onClick={() => void fetchMessages()} disabled={loading}>
-            <Refresh />
-          </IconButton>
+        <Box display="flex" gap={0.75} alignItems="center" justifyContent="flex-end" flexWrap="wrap">
+          <Button
+            size="small"
+            variant="outlined"
+            startIcon={<Add />}
+            onClick={() => setNewChatDialogOpen(true)}
+            sx={{
+              height: 28,
+              px: 1,
+              borderRadius: '8px',
+              fontSize: '0.7rem',
+              fontWeight: 600,
+              whiteSpace: 'nowrap',
+              borderColor: 'divider',
+              color: 'text.primary',
+            }}
+          >
+            新建对话
+          </Button>
+          <Button
+            size="small"
+            variant="outlined"
+            startIcon={<Refresh />}
+            onClick={() => void fetchMessages()}
+            disabled={loading}
+            sx={{
+              height: 28,
+              px: 1,
+              borderRadius: '8px',
+              fontSize: '0.7rem',
+              fontWeight: 600,
+              whiteSpace: 'nowrap',
+              borderColor: 'divider',
+              color: 'text.primary',
+            }}
+          >
+            刷新
+          </Button>
           {conversations.length > 0 && (
-            <IconButton size="small" color="error" onClick={() => setClearDialogOpen(true)}>
+            <IconButton
+              size="small"
+              color="error"
+              onClick={() => setClearDialogOpen(true)}
+              title="清空所有短信"
+              aria-label="清空所有短信"
+            >
               <DeleteSweep />
             </IconButton>
           )}
@@ -346,7 +383,7 @@ export default function SMSPage() {
       {loading && conversations.length === 0 ? (
         <Box display="flex" justifyContent="center" py={4}><CircularProgress /></Box>
       ) : conversations.length === 0 ? (
-        <Box p={2}><Alert severity="info">暂无对话，点击 + 开始新对话</Alert></Box>
+        <Box p={2}><Alert severity="info">暂无对话，点击「新建对话」开始新对话</Alert></Box>
       ) : (
         <List sx={{ flex: 1, overflow: 'auto' }}>
           {conversations.map((conv, idx) => (
@@ -526,7 +563,7 @@ export default function SMSPage() {
         选择一个对话开始聊天
       </Typography>
       <Typography variant="body2" color="text.secondary">
-        或点击左上角 + 开始新对话
+        或点击「新建对话」开始新对话
       </Typography>
     </Box>
   )

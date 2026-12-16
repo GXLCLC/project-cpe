@@ -10,6 +10,37 @@ interface ConnectionStatusProps {
   latencyHistory: ConnectivityLatencyHistory
 }
 
+type LatencyQualityKey = 'excellent' | 'good' | 'fair' | 'poor' | 'bad'
+
+interface LatencyQualityStyle {
+  label: string
+  light: string
+  dark: string
+  severity: number
+}
+
+// 延迟状态阈值：优秀 <25ms；良好 25–60ms；一般 60–100ms；较差 100–150ms；很差 >150ms
+const LATENCY_QUALITY: Record<LatencyQualityKey, LatencyQualityStyle> = {
+  excellent: { label: '优秀', light: '#15803D', dark: '#4ADE80', severity: 0 },
+  good: { label: '良好', light: '#16A34A', dark: '#22C55E', severity: 1 },
+  fair: { label: '一般', light: '#D97706', dark: '#FBBF24', severity: 2 },
+  poor: { label: '较差', light: '#EA580C', dark: '#FB923C', severity: 3 },
+  bad: { label: '很差', light: '#DC2626', dark: '#F87171', severity: 4 },
+}
+
+const getLatencyQuality = (latency?: number): LatencyQualityKey | null => {
+  if (typeof latency !== 'number' || !Number.isFinite(latency)) return null
+  if (latency < 25) return 'excellent'
+  if (latency < 60) return 'good'
+  if (latency < 100) return 'fair'
+  if (latency <= 150) return 'poor'
+  return 'bad'
+}
+
+const getQualityColor = (quality: LatencyQualityKey, mode: 'light' | 'dark') => (
+  mode === 'dark' ? LATENCY_QUALITY[quality].dark : LATENCY_QUALITY[quality].light
+)
+
 const formatLatency = (value?: number) => (
   typeof value === 'number' && Number.isFinite(value) ? `${value.toFixed(0)}ms` : '-'
 )
@@ -110,18 +141,25 @@ function LatencyRow({
   history,
   success,
   lineColor,
+  quality,
 }: {
   label: string
   latency?: number
   history: number[]
   success?: boolean
   lineColor: string
+  quality: LatencyQualityKey | null
 }) {
   const theme = useTheme()
   const avgLatency = getAverageLatency(history)
   const failed = success === false
   const mutedColor = theme.palette.text.secondary
   const primaryColor = theme.palette.text.primary
+  const valueColor = failed
+    ? theme.palette.error.main
+    : quality
+      ? getQualityColor(quality, theme.palette.mode)
+      : primaryColor
 
   return (
     <Box
@@ -156,7 +194,7 @@ function LatencyRow({
           sx={{
             fontSize: '0.72rem',
             fontWeight: 650,
-            color: failed ? theme.palette.error.main : primaryColor,
+            color: valueColor,
             lineHeight: 1,
             fontVariantNumeric: 'tabular-nums',
           }}
@@ -187,12 +225,35 @@ function LatencyRow({
 
 export function ConnectionStatus({ qosInfo, connectivity, latencyHistory }: ConnectionStatusProps) {
   const theme = useTheme()
-  const hasIssue = connectivity?.ipv4?.success === false || connectivity?.ipv6?.success === false
+  const mode = theme.palette.mode
   const mutedColor = theme.palette.text.secondary
   const primaryColor = theme.palette.text.primary
   const dividerColor = theme.palette.divider
-  const downColor = theme.palette.mode === 'dark' ? '#4ADE80' : '#16A34A'
-  const upColor = theme.palette.mode === 'dark' ? '#60A5FA' : '#2563EB'
+  const downColor = mode === 'dark' ? '#4ADE80' : '#16A34A'
+  const upColor = mode === 'dark' ? '#60A5FA' : '#2563EB'
+
+  const ipv4Latency = connectivity?.ipv4?.success === false ? undefined : connectivity?.ipv4?.latency_ms
+  const ipv6Latency = connectivity?.ipv6?.success === false ? undefined : connectivity?.ipv6?.latency_ms
+  const ipv4Quality = getLatencyQuality(ipv4Latency)
+  const ipv6Quality = getLatencyQuality(ipv6Latency)
+
+  const validQualities = [ipv4Quality, ipv6Quality].filter((item): item is LatencyQualityKey => item !== null)
+  const worstQuality = validQualities.length > 0
+    ? validQualities.reduce((worst, current) => (
+      LATENCY_QUALITY[current].severity > LATENCY_QUALITY[worst].severity ? current : worst
+    ))
+    : null
+  const allFailed = connectivity?.ipv4?.success === false && connectivity?.ipv6?.success === false
+  const badgeLabel = worstQuality
+    ? LATENCY_QUALITY[worstQuality].label
+    : allFailed
+      ? LATENCY_QUALITY.bad.label
+      : '检测中'
+  const badgeColor = worstQuality
+    ? getQualityColor(worstQuality, mode)
+    : allFailed
+      ? getQualityColor('bad', mode)
+      : undefined
 
   const qosItems = [
     { label: 'QCI', value: qosInfo?.qci ?? '-' },
@@ -216,7 +277,7 @@ export function ConnectionStatus({ qosInfo, connectivity, latencyHistory }: Conn
           icon={<Security />}
           title="连接质量"
           marginBottom={0.75}
-          right={<StatusBadge state={hasIssue ? 'danger' : 'ok'}>{hasIssue ? '异常' : '良好'}</StatusBadge>}
+          right={<StatusBadge color={badgeColor}>{badgeLabel}</StatusBadge>}
         />
 
         <Box
@@ -268,6 +329,7 @@ export function ConnectionStatus({ qosInfo, connectivity, latencyHistory }: Conn
             history={latencyHistory.ipv4}
             success={connectivity?.ipv4?.success}
             lineColor={downColor}
+            quality={ipv4Quality}
           />
           <LatencyRow
             label="IPv6"
@@ -275,6 +337,7 @@ export function ConnectionStatus({ qosInfo, connectivity, latencyHistory }: Conn
             history={latencyHistory.ipv6}
             success={connectivity?.ipv6?.success}
             lineColor={upColor}
+            quality={ipv6Quality}
           />
         </Box>
       </CardContent>

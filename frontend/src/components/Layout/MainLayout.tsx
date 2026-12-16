@@ -16,7 +16,7 @@ import TopBar from './TopBar'
 import { RefreshContext } from '../../contexts/RefreshContext'
 import { api } from '../../api'
 
-const DRAWER_WIDTH = 240
+const DRAWER_WIDTH = 160
 const DEFAULT_REFRESH_INTERVAL = 3000
 const REFRESH_INTERVALS = [0, 1000, 3000, 5000, 10000]
 

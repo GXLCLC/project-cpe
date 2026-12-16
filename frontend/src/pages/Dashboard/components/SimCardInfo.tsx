@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
-import { Box, Card, CardContent, IconButton, Tooltip, Typography, useTheme } from '@mui/material'
+import { Box, Card, CardContent, IconButton, Tooltip, Typography, useMediaQuery, useTheme } from '@mui/material'
 import { Smartphone, Visibility, VisibilityOff } from '@mui/icons-material'
-import { StatusBadge, TileHeader } from './bento'
+import { StatusBadge, TileIcon } from './bento'
 import type { SimInfo } from '@/api/types'
 
 interface SimCardInfoProps {
@@ -25,23 +25,22 @@ const maskPhone = (value: string) => {
   return value || 'N/A'
 }
 
-function SimField({
+function SimInlineField({
   label,
   value,
-  mono = true,
+  title,
   children,
 }: {
   label: string
   value?: string
-  mono?: boolean
+  title?: string
   children?: ReactNode
 }) {
-  const theme = useTheme()
   return (
-    <Box sx={{ minWidth: 0 }}>
+    <Box sx={{ minWidth: 0, flex: '0 1 auto' }}>
       <Typography
         component="div"
-        sx={{ fontSize: '0.6rem', color: theme.palette.text.secondary, lineHeight: 1.2 }}
+        sx={{ fontSize: '0.55rem', color: 'text.secondary', lineHeight: 1.15, whiteSpace: 'nowrap' }}
       >
         {label}
       </Typography>
@@ -49,17 +48,18 @@ function SimField({
         <Typography
           component="div"
           noWrap
-          title={value}
+          title={title ?? value}
           sx={{
             mt: '2px',
-            fontSize: '0.72rem',
+            fontSize: '0.66rem',
             fontWeight: 550,
-            color: theme.palette.text.primary,
-            lineHeight: 1.25,
-            fontFamily: mono ? '"Geist Mono", "Cascadia Mono", Consolas, monospace' : 'inherit',
+            color: 'text.primary',
+            lineHeight: 1.2,
+            fontFamily: '"Geist Mono", "Cascadia Mono", Consolas, monospace',
             fontVariantNumeric: 'tabular-nums',
             overflow: 'hidden',
             textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
           }}
         >
           {value || 'N/A'}
@@ -71,12 +71,11 @@ function SimField({
 
 export function SimCardInfo({ simInfo }: SimCardInfoProps) {
   const theme = useTheme()
+  const isNarrow = useMediaQuery(theme.breakpoints.down('sm'))
   const [showInfo, setShowInfo] = useState(false)
 
   const phone = simInfo?.phone_numbers?.length ? simInfo.phone_numbers[0] : ''
   const iccid = simInfo?.iccid || ''
-  const imsi = simInfo?.imsi || ''
-  const smsCenter = simInfo?.sms_center || ''
   const languages = simInfo?.preferred_languages ?? []
 
   return (
@@ -87,49 +86,54 @@ export function SimCardInfo({ simInfo }: SimCardInfoProps) {
           minHeight: 0,
           boxSizing: 'border-box',
           display: 'flex',
-          flexDirection: 'column',
-          p: '14px !important',
+          alignItems: 'center',
+          gap: '10px',
+          p: '8px 14px !important',
         }}
       >
-        <TileHeader
-          icon={<Smartphone />}
-          title="SIM 卡信息"
-          marginBottom={0.75}
-          right={(
-            <Box display="inline-flex" alignItems="center" gap={0.5}>
-              <StatusBadge state={simInfo?.present ? 'ok' : 'danger'}>
-                {simInfo?.present ? '已插入' : '未插入'}
-              </StatusBadge>
-              <Tooltip title={showInfo ? '隐藏敏感信息' : '显示完整信息'}>
-                <IconButton
-                  size="small"
-                  onClick={() => setShowInfo((value) => !value)}
-                  sx={{ width: 24, height: 24, borderRadius: '6px', color: 'text.secondary' }}
-                >
-                  {showInfo ? <VisibilityOff sx={{ fontSize: 14 }} /> : <Visibility sx={{ fontSize: 14 }} />}
-                </IconButton>
-              </Tooltip>
-            </Box>
-          )}
-        />
+        <Box display="inline-flex" alignItems="center" gap="7px" sx={{ flex: '0 0 auto' }}>
+          <TileIcon size={24}><Smartphone /></TileIcon>
+          <Typography
+            component="div"
+            sx={{
+              display: { xs: 'none', sm: 'block' },
+              fontSize: '0.76rem',
+              fontWeight: 600,
+              letterSpacing: '-0.01em',
+              color: 'text.primary',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            SIM 卡信息
+          </Typography>
+        </Box>
+
+        <Box sx={{ display: { xs: 'none', sm: 'inline-flex' }, flex: '0 0 auto' }}>
+          <StatusBadge state={simInfo?.present ? 'ok' : 'danger'}>
+            {simInfo?.present ? '已插入' : '未插入'}
+          </StatusBadge>
+        </Box>
 
         <Box
           sx={{
             flex: 1,
-            minHeight: 0,
-            display: 'grid',
-            gridTemplateColumns: 'minmax(0, 1.06fr) minmax(0, 1fr)',
-            columnGap: 2,
-            rowGap: 0.85,
-            alignContent: 'center',
+            minWidth: 0,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-evenly',
+            gap: '12px',
+            pl: '4px',
+            overflow: 'hidden',
           }}
         >
-          <SimField label="手机号码" value={showInfo ? phone : maskPhone(phone)} />
-          <SimField label="MCC / MNC" value={`${simInfo?.mcc || '?'} / ${simInfo?.mnc || '?'}`} />
-          <SimField label="ICCID" value={showInfo ? iccid : maskTail(iccid, 4, 4)} />
-          <SimField label="IMSI" value={showInfo ? imsi : maskTail(imsi, 5, 4)} />
-          <SimField label="短信中心" value={showInfo ? smsCenter : maskTail(smsCenter, 4, 2)} />
-          <SimField label="首选语言" value={languages.map((item) => item.toUpperCase()).join(' ') || 'N/A'}>
+          <SimInlineField label="手机号码" value={showInfo ? phone : maskPhone(phone)} />
+          <SimInlineField label="ICCID" value={showInfo ? iccid : maskTail(iccid, 4, 4)} />
+          <SimInlineField label="MCC / MNC" value={`${simInfo?.mcc || '?'} / ${simInfo?.mnc || '?'}`} />
+          {!isNarrow && (
+          <SimInlineField
+            label="首选语言"
+            value={languages.map((item) => item.toUpperCase()).join(' ') || 'N/A'}
+          >
             <Box display="flex" gap="4px" sx={{ mt: '2px' }}>
               {languages.length > 0 ? languages.slice(0, 3).map((lang) => (
                 <Box
@@ -138,14 +142,15 @@ export function SimCardInfo({ simInfo }: SimCardInfoProps) {
                   sx={{
                     display: 'inline-flex',
                     alignItems: 'center',
-                    height: 17,
-                    px: '6px',
-                    borderRadius: '5px',
-                    border: `1px solid ${theme.palette.divider}`,
-                    bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.035)' : '#FAFAFA',
-                    fontSize: '0.56rem',
+                    height: 16,
+                    px: '5px',
+                    borderRadius: '4px',
+                    border: '1px solid',
+                    borderColor: 'divider',
+                    bgcolor: 'action.hover',
+                    fontSize: '0.54rem',
                     fontWeight: 600,
-                    color: theme.palette.text.secondary,
+                    color: 'text.secondary',
                     fontFamily: '"Geist Mono", Consolas, monospace',
                     lineHeight: 1,
                   }}
@@ -153,11 +158,22 @@ export function SimCardInfo({ simInfo }: SimCardInfoProps) {
                   {lang.toUpperCase()}
                 </Box>
               )) : (
-                <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary', lineHeight: 1.25 }}>N/A</Typography>
+                <Typography sx={{ fontSize: '0.66rem', color: 'text.secondary', lineHeight: 1.2 }}>N/A</Typography>
               )}
             </Box>
-          </SimField>
+          </SimInlineField>
+          )}
         </Box>
+
+        <Tooltip title={showInfo ? '隐藏敏感信息' : '显示完整信息'}>
+          <IconButton
+            size="small"
+            onClick={() => setShowInfo((value) => !value)}
+            sx={{ width: 24, height: 24, borderRadius: '6px', color: 'text.secondary', flex: '0 0 auto' }}
+          >
+            {showInfo ? <VisibilityOff sx={{ fontSize: 14 }} /> : <Visibility sx={{ fontSize: 14 }} />}
+          </IconButton>
+        </Tooltip>
       </CardContent>
     </Card>
   )

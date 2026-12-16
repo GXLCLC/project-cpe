@@ -736,7 +736,7 @@ export default function NetworkPage() {
 
       {/* 页面标题 */}
       <Box mb={3}>
-        <Typography variant="h4" gutterBottom fontWeight={600}>
+        <Typography variant="h5" gutterBottom fontWeight={600}>
           网络状态
         </Typography>
         <Typography variant="body2" color="text.secondary">
@@ -984,7 +984,7 @@ export default function NetworkPage() {
                             ) : null}
                             <Typography variant="caption" sx={{ fontSize: '0.75rem', fontWeight: cell.is_serving ? 600 : 400 }}>
                               {cell.band && cell.band !== '0' ? (
-                                cell.band || '-'
+                                String(cell.band).toUpperCase()
                               ) : '-'}
                             </Typography>
                           </Box>
@@ -1255,7 +1255,7 @@ export default function NetworkPage() {
                           sx={{ p: 0.25 }}
                         />
                       }
-                      label={<Typography variant="caption">n{band}</Typography>}
+                      label={<Typography variant="caption">N{band}</Typography>}
                       sx={{ mr: 0.5, ml: 0 }}
                     />
                   ))}
@@ -1277,7 +1277,7 @@ export default function NetworkPage() {
                           sx={{ p: 0.25 }}
                         />
                       }
-                      label={<Typography variant="caption">n{band}</Typography>}
+                      label={<Typography variant="caption">N{band}</Typography>}
                       sx={{ mr: 0.5, ml: 0 }}
                     />
                   ))}

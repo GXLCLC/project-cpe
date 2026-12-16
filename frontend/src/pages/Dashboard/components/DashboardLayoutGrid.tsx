@@ -15,7 +15,7 @@ import {
 import { useFullDashboardLayout } from '../hooks/useFullDashboardLayout'
 
 const GRID_ROW_HEIGHT = 72
-const GRID_GAP = 16
+const GRID_GAP = 12
 const MIN_CONTENT_SCALE = 0.35
 const TILE_MOTION_DURATION_MS = 240
 const TILE_MOTION_STAGGER_MS = 110
@@ -832,8 +832,8 @@ export function DashboardLayoutGrid({ items }: DashboardLayoutGridProps) {
         display: 'grid',
         gridTemplateColumns: fullLayout ? `repeat(${DASHBOARD_GRID_COLUMNS}, minmax(0, 1fr))` : '1fr',
         gridAutoRows: fullLayout ? `${GRID_ROW_HEIGHT}px` : 'auto',
-        gap: 2,
-        mb: 2,
+        gap: 1.5,
+        mb: 1.5,
         minHeight: canEditLayout ? `${MAX_GRID_HEIGHT}px` : 'auto',
         alignItems: 'stretch',
         position: 'relative',
@@ -850,7 +850,7 @@ export function DashboardLayoutGrid({ items }: DashboardLayoutGridProps) {
             display: 'grid',
             gridTemplateColumns: `repeat(${DASHBOARD_GRID_COLUMNS}, minmax(0, 1fr))`,
             gridAutoRows: `${GRID_ROW_HEIGHT}px`,
-            gap: 2,
+            gap: 1.5,
             pointerEvents: 'none',
             '&::before': {
               content: '""',

@@ -113,7 +113,7 @@ export default function Sidebar({ drawerWidth, mobileOpen, desktopOpen, onClose,
                 selected={selected}
                 onClick={() => handleNavigation(item.path)}
                 sx={{
-                  minHeight: 34,
+                  minHeight: 42,
                   py: 0.5,
                   px: 1,
                   borderRadius: '8px',
@@ -125,13 +125,13 @@ export default function Sidebar({ drawerWidth, mobileOpen, desktopOpen, onClose,
                   '&:hover': { bgcolor: 'action.hover' },
                 }}
               >
-                <ListItemIcon sx={{ minWidth: 30, color: 'inherit' }}>
-                  <IconComponent sx={{ fontSize: 18 }} />
+                <ListItemIcon sx={{ minWidth: 34, color: 'inherit' }}>
+                  <IconComponent sx={{ fontSize: 22 }} />
                 </ListItemIcon>
                 <ListItemText
                   primary={item.label}
                   primaryTypographyProps={{
-                    fontSize: '0.76rem',
+                    fontSize: '0.95rem',
                     fontWeight: selected ? 600 : 500,
                     letterSpacing: '-0.005em',
                   }}
@@ -142,7 +142,7 @@ export default function Sidebar({ drawerWidth, mobileOpen, desktopOpen, onClose,
         })}
       </List>
       {/* Footer with copyright */}
-      <Box sx={{ p: 2, borderTop: 1, borderColor: 'divider' }}>
+      <Box sx={{ px: 1.5, py: 1.5, borderTop: 1, borderColor: 'divider' }}>
         <Link
           href="https://github.com/GXLCLC/project-cpe"
           target="_blank"
@@ -153,21 +153,25 @@ export default function Sidebar({ drawerWidth, mobileOpen, desktopOpen, onClose,
             gap: 0.5,
             color: 'text.secondary',
             textDecoration: 'none',
-            fontSize: '0.72rem',
+            fontSize: '0.64rem',
             '&:hover': {
               color: 'text.primary',
             },
           }}
         >
           <GitHubIcon sx={{ fontSize: 15 }} />
-          <Typography variant="caption" color="inherit" sx={{ fontSize: '0.68rem' }}>
+          <Typography variant="caption" color="inherit" noWrap sx={{ fontSize: '0.62rem' }}>
             GXLCLC/project-cpe
           </Typography>
         </Link>
-        <Typography variant="caption" color="text.disabled" sx={{ display: 'block', mt: 0.5, fontSize: '0.62rem', fontFamily: 'monospace' }}>
+        <Typography
+          variant="caption"
+          color="text.disabled"
+          sx={{ display: 'block', mt: 0.5, fontSize: '0.56rem', fontFamily: 'monospace', lineHeight: 1.35, wordBreak: 'break-all' }}
+        >
           v{__APP_VERSION__}{buildInfo}
         </Typography>
-        <Typography variant="caption" color="text.disabled" sx={{ display: 'block', mt: 0.5, fontSize: '0.62rem' }}>
+        <Typography variant="caption" color="text.disabled" sx={{ display: 'block', mt: 0.25, fontSize: '0.56rem' }}>
           Copyright 2025 1orz
         </Typography>
       </Box>

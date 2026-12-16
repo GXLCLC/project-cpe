@@ -9,7 +9,7 @@
  * Copyright (c) 2025 by 1orz, All Rights Reserved. 
  */
 import type { ReactNode } from 'react'
-import { Box, CircularProgress, Typography } from '@mui/material'
+import { Box, CircularProgress } from '@mui/material'
 import Grid from '@mui/material/Grid'
 import { useRefreshInterval } from '@/contexts/RefreshContext'
 import { useDashboardLayout } from '@/contexts/DashboardLayoutContext'
@@ -17,13 +17,13 @@ import ErrorSnackbar from '@/components/ErrorSnackbar'
 import { useDashboardData } from './hooks/useDashboardData'
 import { CustomDashboardWidget } from './components/CustomDashboardWidget'
 import { DashboardLayoutGrid } from './components/DashboardLayoutGrid'
+import { SmsQuick } from './components/SmsQuick'
 import {
   StatusOverview,
   QuickControls,
   SystemResources,
   NetworkSpeed,
   ConnectionStatus,
-  SimCardInfo,
   TemperatureMonitor,
   CellInfo,
   DeviceInfoCard,
@@ -45,15 +45,9 @@ export default function Dashboard() {
   const dashboardItems: Record<string, ReactNode> = {
     status: (
       <StatusOverview
-        deviceInfo={data.deviceInfo}
         networkInfo={data.networkInfo}
         cellsInfo={data.cellsInfo}
-        airplaneMode={data.airplaneMode}
-        imsStatus={data.imsStatus}
-        roaming={data.roaming}
-        dataStatus={data.dataStatus}
         simInfo={data.simInfo}
-        systemStats={data.systemStats}
       />
     ),
     quick: (
@@ -73,7 +67,6 @@ export default function Dashboard() {
         latencyHistory={data.latencyHistory}
       />
     ),
-    sim: <SimCardInfo simInfo={data.simInfo} />,
     resources: <SystemResources systemStats={data.systemStats} />,
     speed: (
       <NetworkSpeed
@@ -81,6 +74,7 @@ export default function Dashboard() {
         speedHistory={data.speedHistory}
       />
     ),
+    sms: <SmsQuick />,
     temperature: <TemperatureMonitor systemStats={data.systemStats} />,
   }
 
@@ -92,43 +86,25 @@ export default function Dashboard() {
     <Box>
       <ErrorSnackbar error={error} onClose={() => setError(null)} />
 
-      <Box sx={{ pt: 0.5, pb: 2 }}>
-        <Typography
-          component="h1"
-          sx={{
-            fontSize: { xs: '1.4rem', sm: '1.6rem' },
-            fontWeight: 650,
-            letterSpacing: '-0.03em',
-            lineHeight: 1.15,
-            color: 'text.primary',
-          }}
-        >
-          控制台
-        </Typography>
-        <Typography
-          component="p"
-          sx={{ m: '5px 0 0', fontSize: '0.76rem', color: 'text.secondary', lineHeight: 1.4 }}
-        >
-          UDX710 · 5G CPE 运行状态与实时流量概览
-        </Typography>
+      {/* 整页内容放大 1.25×（移除原页面标题与副标题，内容直接铺满） */}
+      <Box sx={{ zoom: 1.25, width: '100%', pt: 0.25 }}>
+        <DashboardLayoutGrid
+          items={dashboardItems}
+        />
+
+        <Grid container spacing={2} sx={{ mt: 0, pb: 2 }}>
+          <Grid size={12}>
+            <CellInfo cellsInfo={data.cellsInfo} />
+          </Grid>
+
+          <Grid size={12}>
+            <DeviceInfoCard
+              deviceInfo={data.deviceInfo}
+              systemStats={data.systemStats}
+            />
+          </Grid>
+        </Grid>
       </Box>
-
-      <DashboardLayoutGrid
-        items={dashboardItems}
-      />
-
-      <Grid container spacing={2} sx={{ mt: 0.5 }}>
-        <Grid size={12}>
-          <CellInfo cellsInfo={data.cellsInfo} />
-        </Grid>
-
-        <Grid size={12}>
-          <DeviceInfoCard
-            deviceInfo={data.deviceInfo}
-            systemStats={data.systemStats}
-          />
-        </Grid>
-      </Grid>
     </Box>
   )
 }

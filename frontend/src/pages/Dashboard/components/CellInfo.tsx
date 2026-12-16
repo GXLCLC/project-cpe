@@ -142,7 +142,7 @@ export function CellInfo({ cellsInfo }: CellInfoProps) {
                             />
                           )}
                           <Typography variant="caption" sx={{ fontSize: '0.75rem', fontWeight: cell.is_serving ? 600 : 400 }}>
-                            {cell.band && cell.band !== '0' ? cell.band : '-'}
+                            {cell.band && cell.band !== '0' ? String(cell.band).toUpperCase() : '-'}
                           </Typography>
                         </Box>
                       </TableCell>

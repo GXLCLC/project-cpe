@@ -133,16 +133,21 @@ export function StatusBadge({
   children,
   dot = true,
   title,
+  color: customColor,
 }: {
   state?: ThresholdState
   children: ReactNode
   dot?: boolean
   title?: string
+  /** 自定义状态色（如延迟质量分级），传入后覆盖默认阈值配色 */
+  color?: string
 }) {
   const theme = useTheme()
   const successColor = useSuccessColor()
   const stateColor = useThresholdColor(state)
-  const color = state === 'ok' ? successColor : stateColor
+  const color = customColor ?? (state === 'ok' ? successColor : stateColor)
+  const hasCustomColor = Boolean(customColor)
+  const showStateTint = hasCustomColor || state !== 'ok'
 
   return (
     <Box
@@ -156,11 +161,11 @@ export function StatusBadge({
         px: 1,
         borderRadius: '999px',
         border: '1px solid',
-        borderColor: state === 'ok' ? 'divider' : alpha(stateColor, 0.34),
-        bgcolor: state === 'ok'
-          ? (theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.035)' : '#FAFAFA')
-          : alpha(stateColor, 0.08),
-        color: state === 'ok' ? 'text.secondary' : stateColor,
+        borderColor: showStateTint ? alpha(color, 0.34) : 'divider',
+        bgcolor: showStateTint
+          ? alpha(color, 0.08)
+          : (theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.035)' : '#FAFAFA'),
+        color: showStateTint ? color : 'text.secondary',
         fontSize: '0.66rem',
         fontWeight: 550,
         lineHeight: 1,

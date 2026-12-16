@@ -8,7 +8,7 @@
  *
  * Copyright (c) 2025 by 1orz, All Rights Reserved.
  */
-import { Box, Card, CardContent, Typography, Chip, Paper, useTheme, type Theme } from '@mui/material'
+import { Box, Card, CardContent, Typography, Chip, Paper, useTheme, useMediaQuery, type Theme } from '@mui/material'
 import { useMemo, type ReactNode } from 'react'
 import { alpha } from '@/utils/theme'
 import { Speed, ArrowDownward, ArrowUpward } from '@mui/icons-material'
@@ -131,6 +131,7 @@ function DualSpeedChart({
   downloadColor,
   uploadColor,
   gridColor,
+  compact = false,
 }: {
   rxData: number[]
   txData: number[]
@@ -138,6 +139,7 @@ function DualSpeedChart({
   downloadColor: string
   uploadColor: string
   gridColor: string
+  compact?: boolean
 }) {
   const model = useMemo(() => {
     const rawLength = Math.max(rxData.length, txData.length)
@@ -231,9 +233,13 @@ function DualSpeedChart({
             preserveAspectRatio="none"
             style={{ display: 'block', width: '100%', height: '100%' }}
           >
+            {/* 先铺面积，再画网格虚线，避免网格被面积填充遮挡 */}
+            <path d={model.txArea} fill={alpha(uploadColor, 0.16)} stroke="none" />
+            <path d={model.rxArea} fill={alpha(downloadColor, 0.24)} stroke="none" />
+            {/* 横向虚线：Y 轴 4 档网速刻度 */}
             {model.ticks.map((tick) => (
               <line
-                key={tick.y}
+                key={`y-${tick.y}`}
                 x1="0"
                 x2="100"
                 y1={tick.y}
@@ -241,12 +247,13 @@ function DualSpeedChart({
                 stroke={gridColor}
                 strokeWidth="1"
                 vectorEffect="non-scaling-stroke"
-                strokeDasharray={tick.y === 100 ? undefined : '3 4'}
+                strokeDasharray={tick.y === 0 || tick.y === 100 ? undefined : '4 4'}
               />
             ))}
+            {/* 纵向虚线：对应 X 轴时间刻度 -45s / -30s / -15s */}
             {X_GRID_LINES.map((x) => (
               <line
-                key={x}
+                key={`x-${x}`}
                 x1={x}
                 x2={x}
                 y1="0"
@@ -254,10 +261,23 @@ function DualSpeedChart({
                 stroke={gridColor}
                 strokeWidth="1"
                 vectorEffect="non-scaling-stroke"
-                strokeDasharray="3 4"
+                strokeDasharray="4 4"
               />
             ))}
-            <path d={model.txArea} fill={alpha(uploadColor, 0.16)} stroke="none" />
+            {/* 时间轴起止边界（-60s / 现在） */}
+            {[0, 100].map((x) => (
+              <line
+                key={`x-boundary-${x}`}
+                x1={x}
+                x2={x}
+                y1="0"
+                y2="100"
+                stroke={gridColor}
+                strokeWidth="1"
+                vectorEffect="non-scaling-stroke"
+              />
+            ))}
+            {/* 走势曲线 */}
             <path
               d={model.txLine}
               fill="none"
@@ -267,7 +287,6 @@ function DualSpeedChart({
               strokeLinecap="round"
               vectorEffect="non-scaling-stroke"
             />
-            <path d={model.rxArea} fill={alpha(downloadColor, 0.24)} stroke="none" />
             <path
               d={model.rxLine}
               fill="none"
@@ -290,7 +309,7 @@ function DualSpeedChart({
           height: 14,
         }}
       >
-        {X_AXIS_LABELS.map((item) => (
+        {(compact ? X_AXIS_LABELS.filter((item) => item.x === 0 || item.x === 50 || item.x === 100) : X_AXIS_LABELS).map((item) => (
           <Typography
             key={item.label}
             variant="caption"
@@ -381,6 +400,7 @@ function SpeedStat({
 
 export function NetworkSpeed({ systemStats, speedHistory }: NetworkSpeedProps) {
   const theme = useTheme<Theme>()
+  const isNarrow = useMediaQuery(theme.breakpoints.down('sm'))
   const { refreshInterval } = useRefreshInterval()
   const speedWindowPoints = Math.max(
     2,
@@ -391,7 +411,10 @@ export function NetworkSpeed({ systemStats, speedHistory }: NetworkSpeedProps) {
   const subtleBorderColor = theme.palette.mode === 'dark'
     ? alpha(theme.palette.common.white, 0.12)
     : alpha(theme.palette.common.black, 0.08)
-  const chartGridColor = alpha(theme.palette.divider, theme.palette.mode === 'dark' ? 0.34 : 0.28)
+  // 网格线：使用前景/背景反色而非 divider，确保亮暗主题下横向与纵向虚线都清晰可见
+  const chartGridColor = theme.palette.mode === 'dark'
+    ? alpha('#FFFFFF', 0.16)
+    : alpha('#09090B', 0.14)
 
   const displayInterfaces = useMemo<SmoothNetworkInterface[]>(() => {
     const list = systemStats?.network_speed?.interfaces.map((iface) => {
@@ -415,6 +438,12 @@ export function NetworkSpeed({ systemStats, speedHistory }: NetworkSpeedProps) {
     return list
   }, [systemStats, speedHistory])
 
+  // 累计流量：由网速组件标题右侧展示（原 Hero 三栏指标已移除）
+  const speedInterfaces = systemStats?.network_speed?.interfaces ?? []
+  const totalRx = speedInterfaces.reduce((sum, item) => sum + item.total_rx_bytes, 0)
+  const totalTx = speedInterfaces.reduce((sum, item) => sum + item.total_tx_bytes, 0)
+  const totalTraffic = totalRx + totalTx
+
   return (
     <Card sx={{ height: '100%', minHeight: 0, overflow: 'hidden' }}>
       <CardContent
@@ -436,6 +465,51 @@ export function NetworkSpeed({ systemStats, speedHistory }: NetworkSpeedProps) {
             >
               实时网速
             </Typography>
+            {/* 累计流量：紧邻「实时网速」右侧，细分隔线区分 */}
+            <Box
+              component="span"
+              sx={{
+                display: { xs: 'none', sm: 'inline-flex' },
+                alignItems: 'baseline',
+                gap: '5px',
+                ml: '2px',
+                pl: '10px',
+                borderLeft: '1px solid',
+                borderColor: 'divider',
+                minWidth: 0,
+                whiteSpace: 'nowrap',
+                lineHeight: 1,
+              }}
+            >
+              <Typography component="span" sx={{ fontSize: '0.62rem', color: 'text.secondary', lineHeight: 1 }}>
+                累计流量
+              </Typography>
+              <Typography
+                component="span"
+                sx={{
+                  fontSize: '0.76rem',
+                  fontWeight: 650,
+                  letterSpacing: '-0.01em',
+                  color: 'text.primary',
+                  fontVariantNumeric: 'tabular-nums',
+                  lineHeight: 1,
+                }}
+              >
+                {totalTraffic > 0 ? formatBytes(totalTraffic) : '-'}
+              </Typography>
+              <Typography
+                component="span"
+                sx={{
+                  display: { xs: 'none', lg: 'inline' },
+                  fontSize: '0.58rem',
+                  color: 'text.secondary',
+                  fontVariantNumeric: 'tabular-nums',
+                  lineHeight: 1,
+                }}
+              >
+                ↓ {formatBytes(totalRx)} / ↑ {formatBytes(totalTx)}
+              </Typography>
+            </Box>
           </Box>
           <Box display="flex" alignItems="center" gap={1.1} sx={{ minWidth: 0 }}>
             <Box display="flex" alignItems="center" gap={0.4}>
@@ -565,6 +639,7 @@ export function NetworkSpeed({ systemStats, speedHistory }: NetworkSpeedProps) {
                       rxData={iface.rxData}
                       txData={iface.txData}
                       windowPoints={speedWindowPoints}
+                      compact={isNarrow}
                       downloadColor={downloadColor}
                       uploadColor={uploadColor}
                       gridColor={chartGridColor}

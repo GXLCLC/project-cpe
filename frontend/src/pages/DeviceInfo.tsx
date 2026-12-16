@@ -137,7 +137,7 @@ export default function DeviceInfoPage() {
     <Box>
       {/* 页面标题 */}
       <Box mb={3}>
-        <Typography variant="h4" gutterBottom fontWeight={600}>
+        <Typography variant="h5" gutterBottom fontWeight={600}>
           设备信息
         </Typography>
         <Typography variant="body2" color="text.secondary">
@@ -347,14 +347,6 @@ export default function DeviceInfoPage() {
                         }}
                       >
                         {simInfo?.sms_center || 'N/A'}
-                      </TableCell>
-                    </TableRow>
-                    <TableRow>
-                      <TableCell component="th">首选语言</TableCell>
-                      <TableCell>
-                        {simInfo?.preferred_languages?.map((lang: string) => (
-                          <Chip key={lang} label={lang.toUpperCase()} size="small" sx={{ mr: 0.5 }} />
-                        )) || 'N/A'}
                       </TableCell>
                     </TableRow>
                   </TableBody>
