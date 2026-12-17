@@ -9,6 +9,7 @@
  * Copyright (c) 2025 by 1orz, All Rights Reserved. 
  */
 export { StatusOverview } from './StatusOverview'
+export { PublicIpCard } from './PublicIpCard'
 export { QuickControls } from './QuickControls'
 export { SystemResources } from './SystemResources'
 export { NetworkSpeed } from './NetworkSpeed'

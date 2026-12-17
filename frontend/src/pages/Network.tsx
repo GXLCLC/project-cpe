@@ -8,6 +8,7 @@
  * 
  * Copyright (c) 2025 by 1orz, All Rights Reserved. 
  */
+import { RatBadge } from '@/components/RatBadge'
 import { useEffect, useState, type ChangeEvent } from 'react'
 import {
   Box,
@@ -976,7 +977,7 @@ export default function NetworkPage() {
                   borderRadius: 1,
                 }}
               >
-                <Chip label={cellsInfo.serving_cell.tech?.toUpperCase() || '-'} size="small" color="primary" />
+                <RatBadge tech={cellsInfo.serving_cell.tech} />
                 <Typography variant="caption" color="text.secondary" sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                   CID: <strong>{cellsInfo.serving_cell.cell_id}</strong>
                 </Typography>
@@ -990,6 +991,7 @@ export default function NetworkPage() {
               <Table size="small" stickyHeader>
                 <TableHead>
                   <TableRow>
+                    <TableCell sx={{ py: 0.5, px: 1, fontSize: '0.7rem', minWidth: 42 }}>RAT</TableCell>
                     <TableCell sx={{ py: 0.5, px: 1, fontSize: '0.7rem', minWidth: 55 }}>频段</TableCell>
                     <TableCell align="right" sx={{ py: 0.5, px: 0.5, fontSize: '0.7rem', minWidth: 55 }}>ARFCN</TableCell>
                     <TableCell align="right" sx={{ py: 0.5, px: 0.5, fontSize: '0.7rem', minWidth: 40 }}>PCI</TableCell>
@@ -1025,6 +1027,9 @@ export default function NetworkPage() {
                               : 'inherit',
                         }}
                       >
+                        <TableCell sx={{ py: 0.5, px: 1 }}>
+                          <RatBadge tech={cellTech} short compact />
+                        </TableCell>
                         <TableCell sx={{ py: 0.5, px: 1 }}>
                           <Box display="flex" alignItems="center" gap={0.5}>
                             {isLocked ? (
@@ -1096,7 +1101,7 @@ export default function NetworkPage() {
                     )})
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={7} align="center" sx={{ py: 2 }}>
+                      <TableCell colSpan={8} align="center" sx={{ py: 2 }}>
                         <Typography variant="caption" color="text.secondary">暂无小区数据</Typography>
                       </TableCell>
                     </TableRow>

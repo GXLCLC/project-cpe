@@ -61,14 +61,14 @@ export const useSuccessColor = () => {
   return STATE_COLORS.ok[theme.palette.mode === 'dark' ? 'dark' : 'light']
 }
 
-export function TileIcon({ children, size = 26 }: { children: ReactNode; size?: number }) {
+export function TileIcon({ children, size = 28 }: { children: ReactNode; size?: number }) {
   const theme = useTheme()
   return (
     <Box
       sx={{
         width: size,
         height: size,
-        borderRadius: '7px',
+        borderRadius: '8px',
         border: '1px solid',
         borderColor: 'divider',
         bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.035)' : '#FAFAFA',
@@ -76,7 +76,7 @@ export function TileIcon({ children, size = 26 }: { children: ReactNode; size?: 
         placeItems: 'center',
         color: 'text.secondary',
         flex: '0 0 auto',
-        '& .MuiSvgIcon-root': { fontSize: size * 0.56 },
+        '& .MuiSvgIcon-root': { fontSize: size * 0.55 },
       }}
     >
       {children}
@@ -112,9 +112,9 @@ export function TileHeader({
         <Typography
           component="div"
           sx={{
-            fontSize: '0.8rem',
-            fontWeight: 600,
-            letterSpacing: '-0.01em',
+            fontSize: '0.84rem',
+            fontWeight: 650,
+            letterSpacing: '-0.015em',
             color: 'text.primary',
             lineHeight: 1.2,
             whiteSpace: 'nowrap',
@@ -124,6 +124,69 @@ export function TileHeader({
         </Typography>
       </Box>
       {right}
+    </Box>
+  )
+}
+
+/**
+ * 轻量胶囊标签（状态、时间、运营商、温湿度等）
+ * 默认使用半透明主题色底 + 同色边框；传入 neutral 时使用浅灰底。
+ */
+export function SoftPill({
+  children,
+  color,
+  dot = false,
+  icon,
+  title,
+  height = 22,
+  fontSize = '0.66rem',
+  filled = true,
+  sx,
+}: {
+  children: ReactNode
+  color?: string
+  dot?: boolean
+  icon?: ReactNode
+  title?: string
+  height?: number
+  fontSize?: string | number
+  filled?: boolean
+  sx?: Record<string, unknown>
+}) {
+  const theme = useTheme()
+  const accent = color ?? theme.palette.text.secondary
+  return (
+    <Box
+      component="span"
+      title={title}
+      sx={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: '4px',
+        height,
+        px: '8px',
+        borderRadius: '999px',
+        border: '1px solid',
+        borderColor: filled ? alpha(accent, 0.26) : 'divider',
+        bgcolor: filled ? alpha(accent, 0.08) : (theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.03)' : '#FAFAFA'),
+        color: accent,
+        fontSize,
+        fontWeight: 600,
+        lineHeight: 1,
+        whiteSpace: 'nowrap',
+        flex: '0 0 auto',
+        '& .MuiSvgIcon-root': { fontSize: '0.95em' },
+        ...sx,
+      }}
+    >
+      {dot && (
+        <Box
+          component="span"
+          sx={{ width: 5, height: 5, borderRadius: '50%', bgcolor: 'currentColor', flex: '0 0 auto' }}
+        />
+      )}
+      {icon}
+      {children}
     </Box>
   )
 }

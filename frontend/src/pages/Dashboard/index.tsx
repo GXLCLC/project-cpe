@@ -24,7 +24,7 @@ import {
   SystemResources,
   NetworkSpeed,
   ConnectionStatus,
-  TemperatureMonitor,
+  PublicIpCard,
   CellInfo,
   DeviceInfoCard,
 } from './components'
@@ -60,6 +60,7 @@ export default function Dashboard() {
         onToggleRoaming={() => void actions.toggleRoaming()}
       />
     ),
+    publicIp: <PublicIpCard />,
     connection: (
       <ConnectionStatus
         qosInfo={data.qosInfo}
@@ -74,8 +75,7 @@ export default function Dashboard() {
         speedHistory={data.speedHistory}
       />
     ),
-    sms: <SmsQuick />,
-    temperature: <TemperatureMonitor systemStats={data.systemStats} />,
+    sms: <SmsQuick simInfo={data.simInfo} />,
   }
 
   widgets.forEach((widget) => {

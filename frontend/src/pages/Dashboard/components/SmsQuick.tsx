@@ -9,14 +9,18 @@ import {
   Typography,
   useTheme,
 } from '@mui/material'
-import { NorthEast, Sms as SmsIcon } from '@mui/icons-material'
+import { ArrowForward, Sms as SmsIcon } from '@mui/icons-material'
 import { alpha } from '@mui/material/styles'
-import { api, type SmsMessage } from '@/api'
+import { api, type SmsMessage, type SimInfo } from '@/api'
 import { useRefreshInterval } from '@/contexts/RefreshContext'
-import { TileIcon } from './bento'
+import { SoftPill, TileIcon } from './bento'
 
 const RECENT_SMS_LIMIT = 3
 const SMS_REFRESH_MS = 15000
+
+interface SmsQuickProps {
+  simInfo?: SimInfo | null
+}
 
 const formatShortTime = (timestamp: string) => {
   try {
@@ -32,12 +36,37 @@ const formatShortTime = (timestamp: string) => {
   }
 }
 
-export function SmsQuick() {
+const getCarrierChar = (simInfo?: SimInfo | null) => {
+  const rawMnc = (simInfo?.mnc || '').trim()
+  if (!rawMnc) return '信'
+  const mnc = rawMnc.padStart(2, '0')
+  if (['00', '02', '04', '07', '08'].includes(mnc)) return '移'
+  if (['01', '06', '09'].includes(mnc)) return '联'
+  if (['03', '05', '11'].includes(mnc)) return '电'
+  if (mnc === '15') return '广'
+  return '信'
+}
+
+// 服务号（短号码 / 106 / 100 开头）显示号段前两位，手机号显示归属运营商简称
+const getSmsBadge = (message: SmsMessage, simInfo?: SimInfo | null) => {
+  const digits = (message.phone_number || '').replace(/\D/g, '')
+  if (!digits) return { text: '信', solid: false }
+  const isServiceNumber = digits.length <= 6 || digits.startsWith('106') || digits.startsWith('100')
+  if (isServiceNumber) {
+    return { text: digits.slice(0, 2), solid: false }
+  }
+  return { text: getCarrierChar(simInfo), solid: true }
+}
+
+export function SmsQuick({ simInfo }: SmsQuickProps) {
   const theme = useTheme()
   const navigate = useNavigate()
   const { refreshKey } = useRefreshInterval()
   const [messages, setMessages] = useState<SmsMessage[]>([])
   const [loading, setLoading] = useState(true)
+  const primaryMain = (theme.palette.primary as { main: string }).main
+  const mutedColor = theme.palette.text.secondary
+  const dividerColor = theme.palette.divider
 
   useEffect(() => {
     let cancelled = false
@@ -67,15 +96,6 @@ export function SmsQuick() {
     }
   }, [refreshKey])
 
-  const isDark = theme.palette.mode === 'dark'
-  const mutedColor = theme.palette.text.secondary
-  const primaryColor = theme.palette.text.primary
-  const dividerColor = theme.palette.divider
-  const panelBg = isDark ? 'rgba(255,255,255,0.025)' : '#FAFAFA'
-  const amber = isDark ? '#FBBF24' : '#D97706'
-  const incomingColor = isDark ? '#2DD4BF' : '#0D9488'
-  const outgoingColor = (theme.palette.primary as { main: string }).main
-
   return (
     <Card sx={{ height: '100%', minHeight: 0 }}>
       <CardContent
@@ -85,7 +105,7 @@ export function SmsQuick() {
           boxSizing: 'border-box',
           display: 'flex',
           flexDirection: 'column',
-          p: '14px 16px !important',
+          p: '13px 16px !important',
         }}
       >
         <Box
@@ -93,72 +113,44 @@ export function SmsQuick() {
           alignItems="center"
           justifyContent="space-between"
           gap={1}
-          sx={{ flex: '0 0 auto', minWidth: 0, mb: '9px' }}
+          sx={{ flex: '0 0 auto', minWidth: 0, mb: 0.75 }}
         >
-          <Box display="inline-flex" alignItems="center" gap={1} sx={{ minWidth: 0 }}>
-            <TileIcon>
-              <SmsIcon />
-            </TileIcon>
+          <Box display="inline-flex" alignItems="center" gap="8px" sx={{ minWidth: 0 }}>
+            <TileIcon><SmsIcon /></TileIcon>
             <Typography
               component="div"
               sx={{
-                fontSize: '0.8rem',
-                fontWeight: 600,
-                letterSpacing: '-0.01em',
-                color: primaryColor,
+                fontSize: '0.84rem',
+                fontWeight: 650,
+                letterSpacing: '-0.015em',
+                color: 'text.primary',
                 lineHeight: 1.2,
                 whiteSpace: 'nowrap',
               }}
             >
               短信快捷
             </Typography>
-            <Box
-              component="span"
-              sx={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '4px',
-                height: 22,
-                px: 1,
-                borderRadius: '999px',
-                border: '1px solid',
-                borderColor: alpha(amber, 0.28),
-                bgcolor: alpha(amber, 0.06),
-                color: amber,
-                fontSize: '0.6rem',
-                fontWeight: 600,
-                lineHeight: 1,
-                whiteSpace: 'nowrap',
-              }}
-            >
-              <Box
-                component="span"
-                sx={{ width: 5, height: 5, borderRadius: '50%', bgcolor: 'currentColor' }}
-              />
+            <SoftPill color={mutedColor} height={20} fontSize="0.62rem">
               最近 {RECENT_SMS_LIMIT} 条
-            </Box>
+            </SoftPill>
           </Box>
           <Button
             size="small"
-            variant="outlined"
-            endIcon={<NorthEast sx={{ fontSize: '12px !important' }} />}
+            variant="text"
+            color="primary"
+            endIcon={<ArrowForward sx={{ fontSize: '14px !important' }} />}
             onClick={() => void navigate('/sms')}
             sx={{
+              minWidth: 0,
               height: 24,
-              px: 1.25,
-              borderRadius: '999px',
-              borderColor: dividerColor,
-              color: primaryColor,
-              bgcolor: 'transparent',
-              fontSize: '0.66rem',
+              px: '6px',
+              py: 0,
+              fontSize: '0.7rem',
               fontWeight: 600,
+              color: 'primary.main',
               lineHeight: 1,
-              whiteSpace: 'nowrap',
               flex: '0 0 auto',
-              '&:hover': {
-                borderColor: dividerColor,
-                bgcolor: 'action.hover',
-              },
+              '&:hover': { bgcolor: alpha(primaryMain, 0.06) },
             }}
           >
             全部短信
@@ -174,110 +166,87 @@ export function SmsQuick() {
             <Typography variant="body2" color="text.secondary">暂无短信</Typography>
           </Box>
         ) : (
-          <Box
-            sx={{
-              flex: 1,
-              minHeight: 0,
-              display: 'grid',
-              gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, minmax(0, 1fr))' },
-              gap: 1,
-              overflow: 'hidden',
-            }}
-          >
+          <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
             {messages.map((message, index) => {
-              const outgoing = message.direction === 'outgoing'
+              const badge = getSmsBadge(message, simInfo)
               return (
                 <Box
                   key={message.id ?? `${message.phone_number}-${index}`}
                   sx={{
-                    border: '1px solid',
-                    borderColor: dividerColor,
-                    borderRadius: '9px',
-                    bgcolor: panelBg,
-                    p: '7px 10px',
+                    flex: 1,
+                    minHeight: 0,
                     display: 'flex',
-                    gap: 1,
+                    alignItems: 'center',
+                    gap: '10px',
                     minWidth: 0,
                     overflow: 'hidden',
+                    borderBottom: index < messages.length - 1 ? '1px solid' : 'none',
+                    borderColor: dividerColor,
                   }}
                 >
                   <Box
                     component="span"
                     sx={{
-                      width: 26,
-                      height: 26,
+                      width: 28,
+                      height: 28,
                       borderRadius: '8px',
-                      bgcolor: outgoing ? outgoingColor : incomingColor,
-                      color: '#fff',
+                      border: badge.solid ? 'none' : '1px solid',
+                      borderColor: alpha(primaryMain, 0.14),
+                      bgcolor: badge.solid ? primaryMain : alpha(primaryMain, 0.1),
+                      color: badge.solid ? '#fff' : primaryMain,
                       display: 'grid',
                       placeItems: 'center',
-                      fontSize: '0.58rem',
+                      fontSize: '0.62rem',
                       fontWeight: 700,
+                      lineHeight: 1,
                       flex: '0 0 auto',
                     }}
                   >
-                    {outgoing ? '发' : '收'}
+                    {badge.text}
                   </Box>
-                  <Box
+                  <Typography
+                    component="span"
+                    noWrap
+                    title={message.phone_number || '未知号码'}
                     sx={{
+                      fontSize: '0.72rem',
+                      fontWeight: 650,
+                      color: 'text.primary',
+                      lineHeight: 1.2,
+                      flex: '0 1 auto',
+                      maxWidth: '34%',
                       minWidth: 0,
-                      flex: 1,
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '3px',
                     }}
                   >
-                    <Box
-                      display="flex"
-                      alignItems="baseline"
-                      justifyContent="space-between"
-                      gap={0.75}
-                      sx={{ minWidth: 0 }}
-                    >
-                      <Typography
-                        component="span"
-                        noWrap
-                        sx={{
-                          fontSize: '0.66rem',
-                          fontWeight: 650,
-                          color: primaryColor,
-                          lineHeight: 1.2,
-                          minWidth: 0,
-                        }}
-                      >
-                        {message.phone_number || '未知号码'}
-                      </Typography>
-                      <Typography
-                        component="span"
-                        sx={{
-                          fontSize: '0.56rem',
-                          color: mutedColor,
-                          flex: '0 0 auto',
-                          fontVariantNumeric: 'tabular-nums',
-                          lineHeight: 1.2,
-                        }}
-                      >
-                        {formatShortTime(message.timestamp)}
-                      </Typography>
-                    </Box>
-                    <Typography
-                      component="p"
-                      sx={{
-                        m: 0,
-                        fontSize: '0.6rem',
-                        lineHeight: 1.4,
-                        color: mutedColor,
-                        display: '-webkit-box',
-                        WebkitLineClamp: 2,
-                        WebkitBoxOrient: 'vertical',
-                        overflow: 'hidden',
-                        wordBreak: 'break-word',
-                        minWidth: 0,
-                      }}
-                    >
-                      {message.content}
-                    </Typography>
-                  </Box>
+                    {message.phone_number || '未知号码'}
+                  </Typography>
+                  <Typography
+                    component="span"
+                    noWrap
+                    title={message.content}
+                    sx={{
+                      flex: 1,
+                      minWidth: 0,
+                      fontSize: '0.7rem',
+                      color: 'text.secondary',
+                      lineHeight: 1.2,
+                    }}
+                  >
+                    {message.content}
+                  </Typography>
+                  <Typography
+                    component="span"
+                    sx={{
+                      fontSize: '0.6rem',
+                      color: mutedColor,
+                      flex: '0 0 auto',
+                      fontVariantNumeric: 'tabular-nums',
+                      lineHeight: 1.2,
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {formatShortTime(message.timestamp)}
+                  </Typography>
                 </Box>
               )
             })}

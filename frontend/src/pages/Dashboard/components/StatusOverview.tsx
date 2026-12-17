@@ -1,7 +1,9 @@
 import { Box, Card, CardContent, Typography, useTheme } from '@mui/material'
+import { SignalCellularAlt } from '@mui/icons-material'
 import { alpha } from '@mui/material/styles'
 import { formatCarrierName, getCarrierLogo } from '@/utils/carriers'
-import { PublicIpCard } from './PublicIpCard'
+import { TileHeader, StatusBadge, SoftPill, type ThresholdState } from './bento'
+import { RatBadge } from '@/components/RatBadge'
 import type {
   CellsResponse,
   NetworkInfo,
@@ -41,6 +43,49 @@ const parseRsrpDbm = (raw: string | number | undefined): number | null => {
   return value / 100
 }
 
+const getRegistrationState = (status?: string): { label: string; state: ThresholdState } => {
+  const raw = (status || '').toLowerCase()
+  if (raw === 'registered') return { label: '已注册', state: 'ok' }
+  if (raw === 'emergency') return { label: '仅紧急服务', state: 'danger' }
+  if (raw === 'denied') return { label: '已拒绝', state: 'danger' }
+  if (raw === 'searching') return { label: '搜索中', state: 'warn' }
+  if (raw === 'unregistered') return { label: '未注册', state: 'warn' }
+  return { label: '未知', state: 'warn' }
+}
+
+function HeroMetric({ label, value, title }: { label: string; value: string; title?: string }) {
+  return (
+    <Box
+      component="span"
+      title={title}
+      sx={{
+        display: 'inline-flex',
+        alignItems: 'baseline',
+        gap: '5px',
+        whiteSpace: 'nowrap',
+        minWidth: 0,
+        lineHeight: 1,
+      }}
+    >
+      <Box component="em" sx={{ fontStyle: 'normal', fontSize: '0.62rem', color: 'text.secondary' }}>
+        {label}
+      </Box>
+      <Box
+        component="b"
+        sx={{
+          fontSize: '0.72rem',
+          fontWeight: 650,
+          color: 'text.primary',
+          fontVariantNumeric: 'tabular-nums',
+          fontFamily: '"Geist Mono", "Cascadia Mono", Consolas, monospace',
+        }}
+      >
+        {value}
+      </Box>
+    </Box>
+  )
+}
+
 export function StatusOverview({
   networkInfo,
   cellsInfo,
@@ -54,18 +99,11 @@ export function StatusOverview({
 
   const servingCell = cellsInfo?.cells?.find((cell) => cell.is_serving) ?? cellsInfo?.cells?.[0]
   const techRaw = (
-    cellsInfo?.serving_cell?.tech ||
     servingCell?.tech ||
+    cellsInfo?.serving_cell?.tech ||
     networkInfo?.technology_preference ||
     ''
   ).toLowerCase()
-  const techLabel = techRaw.includes('nr') || techRaw.includes('5g')
-    ? '5G NR'
-    : techRaw.includes('lte')
-      ? '4G LTE'
-      : techRaw
-        ? techRaw.toUpperCase()
-        : '—'
 
   const strength = Math.min(100, Math.max(0, Math.round(networkInfo?.signal_strength ?? 0)))
   const band = servingCell?.band
@@ -85,10 +123,16 @@ export function StatusOverview({
     : mutedColor
   const litBars = rsrpQuality?.bars ?? Math.max(1, Math.min(5, Math.round(strength / 20)))
   const rsrpDbmText = rsrpDbm !== null ? `${rsrpDbm.toFixed(0)} dBm` : '-'
+  const arfcnRaw = servingCell?.arfcn ?? servingCell?.earfcn ?? servingCell?.nrarfcn
+  const arfcnText = arfcnRaw !== undefined && arfcnRaw !== null && String(arfcnRaw).length > 0
+    ? String(arfcnRaw)
+    : '-'
+  const pciRaw = servingCell?.pci
+  const pciText = pciRaw !== undefined && pciRaw !== null && String(pciRaw).length > 0 ? String(pciRaw) : '-'
 
-  // 彩色胶囊强调色（浅/深主题）
-  const techAccent = (theme.palette.primary as { main: string }).main
-  const bandAccent = isDark ? '#A78BFA' : '#7C3AED'
+  const registration = getRegistrationState(networkInfo?.registration_status)
+  const bandAccent = isDark ? '#C4B5FD' : '#7C3AED'
+  const bandBg = isDark ? alpha('#A78BFA', 0.14) : '#F5F3FF'
 
   return (
     <Card sx={{ height: '100%', minHeight: 0 }}>
@@ -99,25 +143,34 @@ export function StatusOverview({
           boxSizing: 'border-box',
           display: 'flex',
           flexDirection: 'column',
-          justifyContent: 'center',
-          gap: '10px',
-          p: '14px 18px !important',
+          p: '13px 16px !important',
         }}
       >
-        {/* 身份行：运营商 logo → 运营商名称 → 信号条 → 信号百分比 → 5G/4G 与频段胶囊 */}
+        <TileHeader
+          icon={<SignalCellularAlt />}
+          title="移动网络"
+          marginBottom={0}
+          right={(
+            <StatusBadge state={registration.state}>
+              {registration.label}
+            </StatusBadge>
+          )}
+        />
+
+        {/* 运营商 Logo 保留原 SVG（getCarrierLogo），右侧显示信号、百分比与 RAT 胶囊 */}
         <Box
           display="flex"
           alignItems="center"
-          gap="8px"
-          sx={{ minWidth: 0, flexWrap: 'nowrap' }}
+          gap="6px"
+          sx={{ mt: '8px', minWidth: 0, minHeight: 32 }}
         >
           <Box
             component="img"
             src={carrierLogo || undefined}
             alt={operatorName}
             sx={{
-              width: 32,
-              height: 32,
+              width: 30,
+              height: 30,
               flex: '0 0 auto',
               borderRadius: '8px',
               border: '1px solid',
@@ -134,8 +187,8 @@ export function StatusOverview({
             component="span"
             noWrap
             sx={{
-              fontSize: '0.96rem',
-              fontWeight: 600,
+              fontSize: '0.82rem',
+              fontWeight: 700,
               letterSpacing: '-0.015em',
               color: primaryColor,
               lineHeight: 1.2,
@@ -144,6 +197,7 @@ export function StatusOverview({
           >
             {operatorName}
           </Typography>
+
           <Box
             component="span"
             role="img"
@@ -153,10 +207,11 @@ export function StatusOverview({
               display: 'inline-flex',
               alignItems: 'flex-end',
               gap: '2px',
-              height: 20,
+              height: 18,
               px: '1px',
               color: rsrpColor,
               flex: '0 0 auto',
+              ml: '2px',
             }}
           >
             {SIGNAL_BAR_HEIGHTS.map((height, index) => (
@@ -176,7 +231,7 @@ export function StatusOverview({
           <Typography
             component="span"
             sx={{
-              fontSize: '0.96rem',
+              fontSize: '0.84rem',
               fontWeight: 700,
               letterSpacing: '-0.02em',
               color: primaryColor,
@@ -188,53 +243,42 @@ export function StatusOverview({
           >
             {strength}%
           </Typography>
-          <Box
-            component="span"
-            sx={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              height: 22,
-              px: 1,
-              borderRadius: '999px',
-              border: '1px solid',
-              borderColor: alpha(techAccent, 0.3),
-              bgcolor: alpha(techAccent, 0.08),
-              color: techAccent,
-              fontSize: '0.64rem',
-              fontWeight: 600,
-              lineHeight: 1,
-              whiteSpace: 'nowrap',
-              flex: '0 0 auto',
-            }}
-          >
-            {techLabel}
-          </Box>
-          <Box
-            component="span"
-            sx={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              height: 22,
-              px: 1,
-              borderRadius: '999px',
-              border: '1px solid',
-              borderColor: alpha(bandAccent, 0.3),
-              bgcolor: alpha(bandAccent, 0.08),
-              color: bandAccent,
-              fontSize: '0.64rem',
-              fontWeight: 650,
-              lineHeight: 1,
-              whiteSpace: 'nowrap',
-              fontFamily: '"Geist Mono", "Cascadia Mono", Consolas, monospace',
-              flex: '0 0 auto',
-            }}
-          >
-            {bandLabel}
+          <Box sx={{ ml: 'auto', display: 'inline-flex', flex: '0 0 auto' }}>
+            <RatBadge tech={techRaw || servingCell?.tech || cellsInfo?.serving_cell?.tech} />
           </Box>
         </Box>
 
-        {/* 公网出口信息：占用原 SIM 卡信息位置（SIM 信息已移至系统资源底部） */}
-        <PublicIpCard />
+        {/* 频段胶囊 */}
+        <Box sx={{ mt: '7px', display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+          <SoftPill
+            title={`当前频段 ${bandLabel}`}
+            height={20}
+            fontSize="0.62rem"
+            sx={{
+              color: bandAccent,
+              bgcolor: bandBg,
+              borderColor: alpha(isDark ? '#A78BFA' : '#7C3AED', 0.26),
+              fontFamily: '"Geist Mono", "Cascadia Mono", Consolas, monospace',
+              fontWeight: 650,
+            }}
+          >
+            {bandLabel}
+          </SoftPill>
+        </Box>
+
+        {/* 底部指标：信号 / ARFCN / PCI */}
+        <Box
+          display="flex"
+          alignItems="center"
+          gap="10px"
+          sx={{ mt: 'auto', pt: '7px', borderTop: '1px solid', borderColor: dividerColor, minWidth: 0 }}
+        >
+          <HeroMetric label="信号" value={rsrpDbmText} />
+          <Box component="span" sx={{ width: '1px', height: 12, bgcolor: dividerColor, flex: '0 0 auto' }} />
+          <HeroMetric label="ARFCN" value={arfcnText} />
+          <Box component="span" sx={{ width: '1px', height: 12, bgcolor: dividerColor, flex: '0 0 auto' }} />
+          <HeroMetric label="PCI" value={pciText} />
+        </Box>
       </CardContent>
     </Card>
   )

@@ -167,8 +167,8 @@ function LatencyRow({
         display: 'grid',
         gridTemplateColumns: 'auto minmax(0, 1fr) auto',
         alignItems: 'center',
-        columnGap: '6px',
-        height: 27,
+        columnGap: '8px',
+        height: 29,
         minWidth: 0,
       }}
     >
@@ -185,14 +185,14 @@ function LatencyRow({
         />
         <Typography
           component="span"
-          sx={{ fontSize: '0.66rem', color: mutedColor, lineHeight: 1, fontWeight: 500, width: 24 }}
+          sx={{ fontSize: '0.68rem', color: mutedColor, lineHeight: 1, fontWeight: 500, width: 28 }}
         >
           {label}
         </Typography>
         <Typography
           component="span"
           sx={{
-            fontSize: '0.72rem',
+            fontSize: '0.78rem',
             fontWeight: 650,
             color: valueColor,
             lineHeight: 1,
@@ -203,14 +203,14 @@ function LatencyRow({
         </Typography>
       </Box>
 
-      <Box sx={{ minWidth: 0, height: 22 }}>
+      <Box sx={{ minWidth: 0, height: 24 }}>
         <LatencySpark history={history} latency={latency} color={lineColor} />
       </Box>
 
       <Typography
         component="span"
         sx={{
-          fontSize: '0.62rem',
+          fontSize: '0.64rem',
           color: mutedColor,
           whiteSpace: 'nowrap',
           fontVariantNumeric: 'tabular-nums',
@@ -270,7 +270,7 @@ export function ConnectionStatus({ qosInfo, connectivity, latencyHistory }: Conn
           boxSizing: 'border-box',
           display: 'flex',
           flexDirection: 'column',
-          p: '14px !important',
+          p: '13px 16px !important',
         }}
       >
         <TileHeader
@@ -283,34 +283,32 @@ export function ConnectionStatus({ qosInfo, connectivity, latencyHistory }: Conn
         <Box
           sx={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+            gridTemplateColumns: '0.45fr 1.1fr 1.1fr',
+            columnGap: '6px',
             pb: 0.75,
-            mb: 0.25,
+            mb: 0.5,
             borderBottom: '1px solid',
             borderColor: dividerColor,
             flex: '0 0 auto',
           }}
         >
-          {qosItems.map((item, index) => (
+          {qosItems.map((item) => (
             <Box
               key={item.label}
               sx={{
                 minWidth: 0,
-                pl: index > 0 ? 1 : 0,
-                borderLeft: index > 0 ? '1px solid' : 'none',
-                borderColor: dividerColor,
               }}
             >
-              <Typography component="div" sx={{ fontSize: '0.6rem', color: mutedColor, lineHeight: 1.2 }}>
+              <Typography component="div" sx={{ fontSize: '0.64rem', color: mutedColor, lineHeight: 1.2 }}>
                 {item.label}
               </Typography>
               <Typography
                 component="div"
                 noWrap
                 sx={{
-                  mt: '2px',
-                  fontSize: '0.7rem',
-                  fontWeight: 600,
+                  mt: '3px',
+                  fontSize: '0.68rem',
+                  fontWeight: 650,
                   color: primaryColor,
                   lineHeight: 1.2,
                   fontVariantNumeric: 'tabular-nums',

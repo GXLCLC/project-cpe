@@ -13,6 +13,7 @@ import { useMemo, type ReactNode } from 'react'
 import { alpha } from '@/utils/theme'
 import { Speed, ArrowDownward, ArrowUpward } from '@mui/icons-material'
 import { formatBytes } from '../utils'
+import { buildSpeedAxis, type SpeedAxis } from '../speedAxis'
 import { TileIcon } from './bento'
 import { SPEED_TREND_WINDOW_MS, type InterfaceSpeedHistory } from '../hooks/useDashboardData'
 import { useRefreshInterval } from '@/contexts/RefreshContext'
@@ -29,8 +30,6 @@ interface SmoothNetworkInterface extends NetworkSpeedModel {
 }
 
 const TREND_WINDOW_LABEL = '60 秒趋势'
-// 速率显示/坐标轴最低单位统一为 KB/s（不显示 B/s）
-const SPEED_UNITS = ['KB/s', 'MB/s', 'GB/s'] as const
 // 低于 1 KB/s 的瞬时速率：仅在交给趋势图绘制时按 0 处理
 const INSTANT_SPEED_THRESHOLD_BPS = 1024
 
@@ -58,32 +57,18 @@ const padToLatest = (data: number[], length: number) => (
     : [...Array.from({ length: length - data.length }, () => 0), ...data]
 )
 
-interface SpeedAxisTick {
-  label: string
-  y: number
-}
-
-// 纵轴 4 刻度：0 / 1/3 / 2/3 / 100%；顶格严格等于 60 秒内实际最高瞬时速率
-// （例如峰值 28 MB/s → 0、9.33、18.67、28 MB/s），不额外向上取整增加刻度
-const buildSpeedAxis = (peakBytesPerSec: number) => {
-  const unitIndex = peakBytesPerSec >= 1024 ** 3
-    ? 2
-    : peakBytesPerSec >= 1024 ** 2
-      ? 1
-      : 0
-  const unitScale = 1024 ** (unitIndex + 1)
-  const peakInUnit = peakBytesPerSec / unitScale
-  // 60 秒内均为 0（或全部低于阈值）时给 3 KB/s 基础量程，避免 4 个刻度都是 0
-  const maxInUnit = peakInUnit > 0 ? peakInUnit : 3
-  const ticks: SpeedAxisTick[] = [0, 1, 2, 3].map((index) => {
-    const value = (maxInUnit * index) / 3
-    return {
-      label: `${String(Number(value.toFixed(2)))} ${SPEED_UNITS[unitIndex]}`,
-      y: 100 - index * (100 / 3),
-    }
-  })
-
-  return { maxBytesPerSec: maxInUnit * unitScale, ticks }
+// 解析接口 60 秒窗口趋势数据：低于阈值按 0、左侧补 0 到窗口点数
+// 同一卡片内所有接口共享同一 Y 轴量程（由全局峰值计算）
+const prepareSpeedSeries = (rxData: number[], txData: number[], windowPoints: number) => {
+  const rawLength = Math.max(rxData.length, txData.length)
+  if (rawLength < 2) return null
+  const slots = Math.max(2, windowPoints)
+  const filterInstantSpeeds = (data: number[]) => (
+    data.map((value) => (value < INSTANT_SPEED_THRESHOLD_BPS ? 0 : value))
+  )
+  const rx = filterInstantSpeeds(padToLatest(rxData, rawLength).slice(-slots))
+  const tx = filterInstantSpeeds(padToLatest(txData, rawLength).slice(-slots))
+  return { rx, tx, length: Math.max(rx.length, tx.length), slots }
 }
 
 const X_AXIS_LABELS = [
@@ -96,7 +81,7 @@ const X_AXIS_LABELS = [
 
 const X_GRID_LINES = [25, 50, 75]
 
-const Y_AXIS_WIDTH = 72
+const Y_AXIS_WIDTH = 76
 
 const clampChartY = (value: number) => Math.min(100, Math.max(0, value))
 
@@ -128,6 +113,7 @@ function DualSpeedChart({
   rxData,
   txData,
   windowPoints,
+  axis,
   downloadColor,
   uploadColor,
   gridColor,
@@ -136,27 +122,17 @@ function DualSpeedChart({
   rxData: number[]
   txData: number[]
   windowPoints: number
+  axis: SpeedAxis
   downloadColor: string
   uploadColor: string
   gridColor: string
   compact?: boolean
 }) {
   const model = useMemo(() => {
-    const rawLength = Math.max(rxData.length, txData.length)
-
-    if (rawLength < 2) return null
-
-    const slots = Math.max(2, windowPoints)
-    // 仅在绘制趋势图前做瞬时速率阈值过滤：低于 1 KB/s 按 0 处理；不回写历史与累计流量
-    const filterInstantSpeeds = (data: number[]) => (
-      data.map((value) => (value < INSTANT_SPEED_THRESHOLD_BPS ? 0 : value))
-    )
-    const rx = filterInstantSpeeds(padToLatest(rxData, rawLength).slice(-slots))
-    const tx = filterInstantSpeeds(padToLatest(txData, rawLength).slice(-slots))
-    const length = Math.max(rx.length, tx.length)
-    const peak = Math.max(...rx, ...tx, 0)
-    const axis = buildSpeedAxis(peak)
-    const maxValue = axis.maxBytesPerSec
+    const series = prepareSpeedSeries(rxData, txData, windowPoints)
+    if (!series) return null
+    const { rx, tx, length, slots } = series
+    const maxValue = Math.max(axis.maxBytesPerSec, 1)
     // 固定 60 秒时间窗：最右为现在，最左为 -60s；数据不足时从右侧逐步延伸
     const toX = (index: number) => (
       100 - ((length - 1 - index) / (slots - 1)) * 100
@@ -180,7 +156,7 @@ function DualSpeedChart({
       txArea: buildArea(tx),
       ticks: axis.ticks,
     }
-  }, [rxData, txData, windowPoints])
+  }, [rxData, txData, windowPoints, axis])
 
   if (!model) {
     return (
@@ -354,15 +330,15 @@ function SpeedStat({
     <Box display="flex" alignItems="center" gap={0.5} sx={{ minWidth: 0, whiteSpace: 'nowrap' }}>
       <Box
         sx={{
-          width: 16,
-          height: 16,
+          width: 20,
+          height: 20,
           borderRadius: '50%',
           display: 'grid',
           placeItems: 'center',
           color,
           bgcolor: alpha(color, 0.14),
           flex: '0 0 auto',
-          '& .MuiSvgIcon-root': { fontSize: 11 },
+          '& .MuiSvgIcon-root': { fontSize: 13 },
         }}
       >
         {icon}
@@ -370,7 +346,7 @@ function SpeedStat({
       <Typography
         variant="caption"
         color="text.secondary"
-        sx={{ fontSize: '0.68rem', lineHeight: 1, flexShrink: 0 }}
+        sx={{ fontSize: '0.74rem', lineHeight: 1, flexShrink: 0 }}
       >
         {label}
       </Typography>
@@ -379,7 +355,7 @@ function SpeedStat({
         sx={{
           color,
           fontWeight: 700,
-          fontSize: '0.92rem',
+          fontSize: '1.04rem',
           lineHeight: 1,
           fontVariantNumeric: 'tabular-nums',
           whiteSpace: 'nowrap',
@@ -390,7 +366,7 @@ function SpeedStat({
       <Typography
         variant="caption"
         color="text.secondary"
-        sx={{ fontSize: '0.64rem', fontWeight: 600, whiteSpace: 'nowrap', lineHeight: 1 }}
+        sx={{ fontSize: '0.62rem', fontWeight: 600, whiteSpace: 'nowrap', lineHeight: 1 }}
       >
         {speed.unit}
       </Typography>
@@ -438,6 +414,18 @@ export function NetworkSpeed({ systemStats, speedHistory }: NetworkSpeedProps) {
     return list
   }, [systemStats, speedHistory])
 
+  // 同卡片统一量程：取所有接口（sipa_eth0 / usb0）60 秒窗口内的全局峰值计算共享 Y 轴
+  const sharedSpeedAxis = useMemo(() => {
+    let peak = 0
+    displayInterfaces.forEach((iface) => {
+      const series = prepareSpeedSeries(iface.rxData, iface.txData, speedWindowPoints)
+      if (!series) return
+      for (const value of series.rx) peak = Math.max(peak, value)
+      for (const value of series.tx) peak = Math.max(peak, value)
+    })
+    return buildSpeedAxis(peak)
+  }, [displayInterfaces, speedWindowPoints])
+
   // 累计流量：由网速组件标题右侧展示（原 Hero 三栏指标已移除）
   const speedInterfaces = systemStats?.network_speed?.interfaces ?? []
   const totalRx = speedInterfaces.reduce((sum, item) => sum + item.total_rx_bytes, 0)
@@ -461,7 +449,7 @@ export function NetworkSpeed({ systemStats, speedHistory }: NetworkSpeedProps) {
             <TileIcon><Speed /></TileIcon>
             <Typography
               component="div"
-              sx={{ fontSize: '0.8rem', fontWeight: 600, letterSpacing: '-0.01em', color: 'text.primary', whiteSpace: 'nowrap', lineHeight: 1.2 }}
+              sx={{ fontSize: '0.9rem', fontWeight: 650, letterSpacing: '-0.015em', color: 'text.primary', whiteSpace: 'nowrap', lineHeight: 1.2 }}
             >
               实时网速
             </Typography>
@@ -481,13 +469,13 @@ export function NetworkSpeed({ systemStats, speedHistory }: NetworkSpeedProps) {
                 lineHeight: 1,
               }}
             >
-              <Typography component="span" sx={{ fontSize: '0.62rem', color: 'text.secondary', lineHeight: 1 }}>
+              <Typography component="span" sx={{ fontSize: '0.68rem', color: 'text.secondary', lineHeight: 1 }}>
                 累计流量
               </Typography>
               <Typography
                 component="span"
                 sx={{
-                  fontSize: '0.76rem',
+                  fontSize: '0.84rem',
                   fontWeight: 650,
                   letterSpacing: '-0.01em',
                   color: 'text.primary',
@@ -501,37 +489,39 @@ export function NetworkSpeed({ systemStats, speedHistory }: NetworkSpeedProps) {
                 component="span"
                 sx={{
                   display: { xs: 'none', lg: 'inline' },
-                  fontSize: '0.58rem',
+                  '@media (max-width: 1360px)': { display: 'none' },
+                  fontSize: '0.64rem',
                   color: 'text.secondary',
                   fontVariantNumeric: 'tabular-nums',
                   lineHeight: 1,
+                  whiteSpace: 'nowrap',
                 }}
               >
                 ↓ {formatBytes(totalRx)} / ↑ {formatBytes(totalTx)}
               </Typography>
             </Box>
           </Box>
-          <Box display="flex" alignItems="center" gap={1.1} sx={{ minWidth: 0 }}>
+          <Box display="flex" alignItems="center" gap={1} sx={{ minWidth: 0, flex: '0 0 auto', whiteSpace: 'nowrap' }}>
             <Box display="flex" alignItems="center" gap={0.4}>
               <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: downloadColor }} />
-              <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.65rem' }}>下载</Typography>
+              <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.68rem', whiteSpace: 'nowrap' }}>下载</Typography>
             </Box>
             <Box display="flex" alignItems="center" gap={0.4}>
               <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: uploadColor }} />
-              <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.65rem' }}>上传</Typography>
+              <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.68rem', whiteSpace: 'nowrap' }}>上传</Typography>
             </Box>
             <Box
               component="span"
               sx={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                height: 22,
-                px: 1,
+                height: 24,
+                px: '10px',
                 borderRadius: '999px',
                 border: '1px solid',
                 borderColor: 'divider',
                 bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.035)' : '#FAFAFA',
-                fontSize: '0.64rem',
+                fontSize: '0.66rem',
                 color: 'text.secondary',
                 whiteSpace: 'nowrap',
               }}
@@ -582,8 +572,8 @@ export function NetworkSpeed({ systemStats, speedHistory }: NetworkSpeedProps) {
                     variant="outlined"
                     sx={{
                       fontWeight: 700,
-                      height: 20,
-                      fontSize: '0.64rem',
+                      height: 22,
+                      fontSize: '0.68rem',
                       flexShrink: 0,
                       borderRadius: '999px',
                       borderColor: 'divider',
@@ -599,7 +589,7 @@ export function NetworkSpeed({ systemStats, speedHistory }: NetworkSpeedProps) {
                     sx={{
                       ml: 'auto',
                       minWidth: 0,
-                      fontSize: '0.68rem',
+                      fontSize: '0.7rem',
                       textAlign: 'right',
                       fontVariantNumeric: 'tabular-nums',
                       lineHeight: 1.1,
@@ -612,7 +602,7 @@ export function NetworkSpeed({ systemStats, speedHistory }: NetworkSpeedProps) {
                   {/* 接口名下方：上传在上、下载在下；列宽收紧，右侧趋势图（含横轴）左移 */}
                   <Box
                     sx={{
-                      flex: '0 0 112px',
+                      flex: '0 0 128px',
                       minWidth: 0,
                       display: 'flex',
                       flexDirection: 'column',
@@ -639,6 +629,7 @@ export function NetworkSpeed({ systemStats, speedHistory }: NetworkSpeedProps) {
                       rxData={iface.rxData}
                       txData={iface.txData}
                       windowPoints={speedWindowPoints}
+                      axis={sharedSpeedAxis}
                       compact={isNarrow}
                       downloadColor={downloadColor}
                       uploadColor={uploadColor}

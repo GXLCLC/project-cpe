@@ -30,6 +30,7 @@ import {
 import { alpha } from '@/utils/theme'
 import { CellTower, Visibility, VisibilityOff, ExpandMore, ExpandLess, Info } from '@mui/icons-material'
 import { getSensitiveStyle, formatSignalValue, getSignalChipColor } from '../utils'
+import { RatBadge } from '@/components/RatBadge'
 import type { CellsResponse } from '@/api/types'
 
 interface CellInfoProps {
@@ -93,7 +94,7 @@ export function CellInfo({ cellsInfo }: CellInfoProps) {
                 ...getSensitiveStyle(showInfo)
               }}
             >
-              <Chip label={cellsInfo.serving_cell.tech?.toUpperCase() || '-'} size="small" color="primary" />
+              <RatBadge tech={cellsInfo.serving_cell.tech} />
               <Typography variant="caption" color="text.secondary" sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                 CID: <strong>{cellsInfo.serving_cell.cell_id}</strong>
               </Typography>
@@ -106,6 +107,7 @@ export function CellInfo({ cellsInfo }: CellInfoProps) {
             <Table size="small" stickyHeader>
               <TableHead>
                 <TableRow>
+                  <TableCell sx={{ minWidth: 42, py: 0.5, px: 1, fontSize: '0.7rem' }}>RAT</TableCell>
                   <TableCell sx={{ minWidth: 50, py: 0.5, px: 1, fontSize: '0.7rem' }}>频段</TableCell>
                   <TableCell align="right" sx={{ minWidth: 55, py: 0.5, px: 0.5, fontSize: '0.7rem' }}>ARFCN</TableCell>
                   <TableCell align="right" sx={{ minWidth: 40, py: 0.5, px: 0.5, fontSize: '0.7rem' }}>PCI</TableCell>
@@ -128,6 +130,9 @@ export function CellInfo({ cellsInfo }: CellInfoProps) {
                           : 'inherit',
                       }}
                     >
+                      <TableCell sx={{ py: 0.5, px: 1 }}>
+                        <RatBadge tech={cell.tech || cell.type} short compact />
+                      </TableCell>
                       <TableCell sx={{ py: 0.5, px: 1 }}>
                         <Box display="flex" alignItems="center" gap={0.5}>
                           {cell.is_serving && (
@@ -164,7 +169,7 @@ export function CellInfo({ cellsInfo }: CellInfoProps) {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={6} align="center">
+                    <TableCell colSpan={7} align="center">
                       <Box display="flex" alignItems="center" justifyContent="center" gap={1} py={1}>
                         <Info fontSize="small" color="disabled" />
                         <Typography variant="caption" color="text.secondary">暂无小区数据</Typography>

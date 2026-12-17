@@ -1,4 +1,4 @@
-import { Box, Card, CardContent, Typography, useTheme } from '@mui/material'
+import { Box, Card, CardContent, Typography } from '@mui/material'
 import { Flight, Public, SwapVert, Tune } from '@mui/icons-material'
 import type { ReactNode } from 'react'
 import { BentoSwitch, TileHeader } from './bento'
@@ -16,63 +16,44 @@ interface QuickControlsProps {
 interface QuickRowProps {
   label: string
   active: boolean
-  hint?: string
   icon: ReactNode
   onToggle: () => void
 }
 
-function QuickRow({ label, active, hint, icon, onToggle }: QuickRowProps) {
-  const theme = useTheme()
+function QuickRow({ label, active, icon, onToggle }: QuickRowProps) {
   return (
     <Box
       display="flex"
       alignItems="center"
       justifyContent="space-between"
       gap={1}
-      sx={{ minHeight: 24 }}
+      sx={{ minHeight: 28, minWidth: 0, gap: '4px' }}
     >
-      <Box display="inline-flex" alignItems="center" gap="6px" sx={{ minWidth: 0 }}>
+      <Box display="inline-flex" alignItems="center" gap="4px" sx={{ minWidth: 0 }}>
         <Box
           component="span"
           sx={{
-            width: 19,
-            height: 19,
-            borderRadius: '6px',
-            border: '1px solid',
-            borderColor: 'divider',
-            bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.035)' : '#FAFAFA',
             display: 'inline-grid',
             placeItems: 'center',
             color: 'text.secondary',
             flex: '0 0 auto',
-            '& .MuiSvgIcon-root': { fontSize: 12 },
+            '& .MuiSvgIcon-root': { fontSize: 14 },
           }}
         >
           {icon}
         </Box>
         <Typography
           component="span"
+          noWrap
           sx={{
-            fontSize: '0.78rem',
+            fontSize: '0.72rem',
             fontWeight: 500,
-            color: theme.palette.text.primary,
-            whiteSpace: 'nowrap',
+            color: 'text.primary',
+            lineHeight: 1.2,
           }}
         >
           {label}
         </Typography>
-        {hint && (
-          <Typography
-            component="span"
-            sx={{
-              fontSize: '0.62rem',
-              color: theme.palette.text.secondary,
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {hint}
-          </Typography>
-        )}
       </Box>
       <BentoSwitch checked={active} onChange={onToggle} />
     </Box>
@@ -96,7 +77,7 @@ export function QuickControls({
           boxSizing: 'border-box',
           display: 'flex',
           flexDirection: 'column',
-          p: '12px 14px !important',
+          p: '13px 12px !important',
         }}
       >
         <TileHeader icon={<Tune />} title="快捷控制" marginBottom={0.5} />
@@ -113,21 +94,18 @@ export function QuickControls({
           <QuickRow
             label="数据连接"
             active={dataStatus}
-            hint={dataStatus ? '开启' : '关闭'}
             icon={<SwapVert />}
             onToggle={onToggleData}
           />
           <QuickRow
             label="漫游数据"
             active={roaming?.roaming_allowed || false}
-            hint={roaming?.is_roaming ? '漫游中' : roaming?.roaming_allowed ? '开启' : '关闭'}
             icon={<Public />}
             onToggle={onToggleRoaming}
           />
           <QuickRow
             label="飞行模式"
             active={airplaneMode?.enabled || false}
-            hint={airplaneMode?.enabled ? '开启' : '关闭'}
             icon={<Flight />}
             onToggle={onToggleAirplaneMode}
           />

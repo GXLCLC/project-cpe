@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Box, Button, CircularProgress, Tooltip, Typography, useTheme } from '@mui/material'
-import { alpha } from '@mui/material/styles'
+import type { ReactNode } from 'react'
+import { Box, Button, Card, CardContent, CircularProgress, Tooltip, Typography, useTheme } from '@mui/material'
 import { Public, Refresh } from '@mui/icons-material'
 import { api } from '@/api'
+import { TileHeader, SoftPill } from './bento'
 import type { PublicIpCarrier, PublicIpInfo } from '@/api/types'
 
 const RELATIVE_TICK_MS = 30000
@@ -29,50 +30,51 @@ const formatRelativeTime = (updatedAt: string | undefined, nowMs: number) => {
   return `${Math.floor(hours / 24)} 天前`
 }
 
-function IpField({
+function InfoRow({
   label,
-  value,
-  mono = false,
-  strong = false,
+  children,
+  divider = true,
 }: {
   label: string
-  value: string
-  mono?: boolean
-  strong?: boolean
+  children: ReactNode
+  divider?: boolean
 }) {
   return (
     <Box
-      component="span"
+      display="flex"
+      alignItems="center"
+      justifyContent="space-between"
+      gap={1}
       sx={{
-        display: 'inline-flex',
-        alignItems: 'baseline',
-        gap: '5px',
-        whiteSpace: 'nowrap',
-        lineHeight: 1.15,
+        minHeight: 26,
+        borderBottom: divider ? '1px solid' : 'none',
+        borderColor: 'divider',
         minWidth: 0,
       }}
     >
-      <Box component="em" sx={{ fontStyle: 'normal', fontSize: '0.58rem', color: 'text.secondary' }}>
+      <Typography component="span" sx={{ fontSize: '0.68rem', color: 'text.secondary', lineHeight: 1, whiteSpace: 'nowrap' }}>
         {label}
-      </Box>
-      <Box
-        component="b"
-        sx={{
-          fontSize: '0.68rem',
-          fontWeight: strong ? 650 : 600,
-          color: strong ? 'text.primary' : 'text.secondary',
-          fontVariantNumeric: 'tabular-nums',
-          fontFamily: mono ? '"Geist Mono", "Cascadia Mono", Consolas, monospace' : 'inherit',
-        }}
-      >
-        {value}
+      </Typography>
+      <Box display="inline-flex" alignItems="center" gap="6px" sx={{ minWidth: 0 }}>
+        {children}
       </Box>
     </Box>
   )
 }
 
+const valueSx = {
+  fontSize: '0.8rem',
+  fontWeight: 650,
+  color: 'text.primary',
+  lineHeight: 1,
+  fontVariantNumeric: 'tabular-nums',
+  whiteSpace: 'nowrap',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+} as const
+
 /**
- * 公网出口信息卡片（嵌入联通 Hero 中，占用原 SIM 卡信息位置）
+ * 公网出口信息卡片（独立网格卡片）
  *
  * 只调用后端 /api/public-ip 与 /api/public-ip/refresh，不直接访问第三方接口。
  */
@@ -151,153 +153,129 @@ export function PublicIpCard() {
   const carrierAccent = CARRIER_ACCENTS[carrier] ?? CARRIER_ACCENTS.未知
   const carrierColor = isDark ? carrierAccent.dark : carrierAccent.light
   const showStale = Boolean(info) && (Boolean(info?.stale) || Boolean(message))
-  const statusColor = loading
-    ? mutedColor
-    : !info
-      ? (isDark ? '#F87171' : '#DC2626')
-      : showStale
-        ? (isDark ? '#FBBF24' : '#D97706')
-        : (isDark ? '#4ADE80' : '#16A34A')
-  const statusLabel = loading
+  const dangerColor = isDark ? '#F87171' : '#DC2626'
+  const warnColor = isDark ? '#FBBF24' : '#D97706'
+  const successColor = isDark ? '#4ADE80' : '#16A34A'
+  const headerColor = loading ? mutedColor : !info ? dangerColor : showStale ? warnColor : mutedColor
+  const headerLabel = loading
     ? '查询中'
     : !info
       ? '暂不可用'
       : showStale
         ? '旧缓存'
-        : '已更新'
-  const messageColor = info ? (isDark ? '#FBBF24' : '#D97706') : (isDark ? '#F87171' : '#DC2626')
-  const updatedLabel = info
-    ? `更新于 ${formatRelativeTime(info.updated_at, nowMs)}`
-    : (loading ? '正在读取…' : '尚未更新')
+        : '1 小时更新'
+  const footerColor = loading ? mutedColor : !info ? dangerColor : showStale ? warnColor : successColor
+  const footerLabel = loading
+    ? '正在读取…'
+    : !info
+      ? '尚未更新'
+      : formatRelativeTime(info.updated_at, nowMs)
+  const messageColor = info ? warnColor : dangerColor
+
+  const regionText = loading
+    ? '—'
+    : !info
+      ? '未知'
+      : (info.province && info.city && info.province !== info.city
+        ? `${info.province} · ${info.city}`
+        : (info.region || info.city || info.province || '未知'))
 
   return (
-    <Box
-      sx={{
-        border: '1px solid',
-        borderColor: 'divider',
-        borderRadius: '10px',
-        bgcolor: isDark ? 'rgba(255,255,255,0.025)' : '#FAFAFA',
-        p: '8px 11px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '6px',
-        minWidth: 0,
-      }}
-    >
-      <Box display="flex" alignItems="center" gap="5px" sx={{ minWidth: 0 }}>
-        <Public sx={{ fontSize: 13, color: mutedColor, flex: '0 0 auto' }} />
-        <Typography
-          component="span"
-          sx={{ fontSize: '0.6rem', fontWeight: 600, color: mutedColor, lineHeight: 1, whiteSpace: 'nowrap' }}
+    <Card sx={{ height: '100%', minHeight: 0 }}>
+      <CardContent
+        sx={{
+          height: '100%',
+          minHeight: 0,
+          boxSizing: 'border-box',
+          display: 'flex',
+          flexDirection: 'column',
+          p: '13px 16px !important',
+        }}
+      >
+        <TileHeader
+          icon={<Public />}
+          title="公网出口"
+          marginBottom={0}
+          right={(
+            <SoftPill color={headerColor} height={22} title={message || undefined}>
+              {headerLabel}
+            </SoftPill>
+          )}
+        />
+
+        <Box sx={{ mt: 0.75, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+          <InfoRow label="IPv4">
+            <Typography component="span" noWrap sx={valueSx}>
+              {info?.ipv4 || (loading ? '查询中…' : '未知')}
+            </Typography>
+          </InfoRow>
+          <InfoRow label="地区">
+            <Typography component="span" noWrap sx={valueSx}>
+              {regionText}
+            </Typography>
+          </InfoRow>
+          <InfoRow label="运营商" divider={false}>
+            <SoftPill
+              color={carrierColor}
+              filled={false}
+              height={20}
+              fontSize="0.66rem"
+              sx={{ borderColor: carrierColor, color: carrierColor }}
+            >
+              {carrier}
+            </SoftPill>
+          </InfoRow>
+
+          {message && (
+            <Tooltip title={message}>
+              <Typography
+                component="div"
+                noWrap
+                sx={{ mt: '2px', fontSize: '0.56rem', lineHeight: 1.2, color: messageColor, minWidth: 0 }}
+              >
+                {message}
+              </Typography>
+            </Tooltip>
+          )}
+        </Box>
+
+        <Box
+          display="flex"
+          alignItems="center"
+          justifyContent="space-between"
+          gap={1}
+          sx={{ mt: 'auto', pt: '6px', minWidth: 0 }}
         >
-          公网出口信息
-        </Typography>
-        <Box sx={{ ml: 'auto', display: 'inline-flex', alignItems: 'center', gap: '5px', flex: '0 0 auto' }}>
-          <Box
-            component="span"
-            title={message || undefined}
-            sx={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '4px',
-              height: 18,
-              px: '7px',
-              borderRadius: '999px',
-              border: '1px solid',
-              borderColor: alpha(statusColor, 0.34),
-              bgcolor: alpha(statusColor, 0.08),
-              color: statusColor,
-              fontSize: '0.55rem',
-              fontWeight: 600,
-              lineHeight: 1,
-              whiteSpace: 'nowrap',
-            }}
-          >
-            <Box
-              component="span"
-              sx={{ width: 5, height: 5, borderRadius: '50%', bgcolor: 'currentColor', flex: '0 0 auto' }}
-            />
-            {statusLabel}
-          </Box>
+          <SoftPill color={footerColor} dot height={22} fontSize="0.64rem" title={message || undefined}>
+            {footerLabel}
+          </SoftPill>
           <Button
             size="small"
             variant="text"
-            color="inherit"
+            color="primary"
             onClick={() => void handleRefresh()}
             disabled={loading || refreshing}
             aria-label="手动刷新公网出口信息"
             sx={{
               minWidth: 0,
-              height: 20,
-              px: '5px',
+              height: 24,
+              px: '6px',
               py: 0,
-              gap: '3px',
-              fontSize: '0.58rem',
+              gap: '4px',
+              fontSize: '0.68rem',
+              fontWeight: 600,
               lineHeight: 1,
-              color: 'text.secondary',
-              '&:hover': { bgcolor: alpha(mutedColor, 0.08) },
+              color: 'primary.main',
+              '&:hover': { bgcolor: 'action.hover' },
             }}
           >
-            {refreshing ? <CircularProgress size={11} thickness={5} sx={{ color: 'text.secondary' }} /> : <Refresh sx={{ fontSize: 12 }} />}
+            {refreshing
+              ? <CircularProgress size={12} thickness={5} sx={{ color: 'primary.main' }} />
+              : <Refresh sx={{ fontSize: 14 }} />}
             {refreshing ? '刷新中' : '刷新'}
           </Button>
         </Box>
-      </Box>
-
-      <Box display="flex" alignItems="center" gap="12px" sx={{ minWidth: 0, flexWrap: 'wrap', rowGap: '4px' }}>
-        <IpField label="IPv4" value={info?.ipv4 || (loading ? '查询中…' : '未知')} mono strong />
-        <IpField label="地区" value={info?.region || info?.city || (loading ? '—' : '未知')} strong />
-        <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: '5px', whiteSpace: 'nowrap' }}>
-          <Box component="em" sx={{ fontStyle: 'normal', fontSize: '0.58rem', color: 'text.secondary' }}>
-            运营商
-          </Box>
-          <Box
-            component="span"
-            sx={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              height: 20,
-              px: '7px',
-              borderRadius: '999px',
-              border: '1px solid',
-              borderColor: alpha(carrierColor, 0.3),
-              bgcolor: alpha(carrierColor, 0.08),
-              color: carrierColor,
-              fontSize: '0.62rem',
-              fontWeight: 650,
-              lineHeight: 1,
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {carrier}
-          </Box>
-        </Box>
-        <Typography
-          component="span"
-          noWrap
-          sx={{
-            ml: 'auto',
-            fontSize: '0.58rem',
-            color: message ? messageColor : 'text.secondary',
-            fontVariantNumeric: 'tabular-nums',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          {updatedLabel}
-        </Typography>
-      </Box>
-
-      {message && (
-        <Tooltip title={message}>
-          <Typography
-            component="div"
-            noWrap
-            sx={{ fontSize: '0.56rem', lineHeight: 1.25, color: messageColor, minWidth: 0 }}
-          >
-            {message}
-          </Typography>
-        </Tooltip>
-      )}
-    </Box>
+      </CardContent>
+    </Card>
   )
 }
