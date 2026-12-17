@@ -313,6 +313,16 @@ export interface RadioModeResponse {
   technology_preference: string // ofono 原始 TechnologyPreference 值
 }
 
+
+// 强制 5G SA 重新注册结果
+export interface Force5gResult {
+  success: boolean // 是否成功
+  plmn: string // 当前 SIM 的 PLMN（MCC+MNC）
+  registration: string // 5G 注册状态描述
+  data_active: boolean // 数据连接是否已激活
+  message: string // 提示信息
+}
+
 // 射频模式请求
 export interface RadioModeRequest {
   mode: RadioMode // auto: 4G/5G 自动, lte: 仅 4G, nr: 仅 5G

@@ -93,7 +93,7 @@ pub struct CellInfo {
 }
 
 /// 小区信息响应
-#[derive(Debug, Serialize, Default)]
+#[derive(Debug, Serialize, Default, Clone)]
 pub struct CellsResponse {
     /// 主服务小区
     #[serde(default)]
@@ -240,7 +240,7 @@ pub struct NetworkInfoResponse {
 
 
 /// QoS信息响应
-#[derive(Debug, Serialize, Default)]
+#[derive(Debug, Serialize, Default, Clone)]
 pub struct QosInfoResponse {
     /// QCI等级 (Quality of Service Class Identifier)
     pub qci: u8,
@@ -625,6 +625,38 @@ pub struct RadioModeResponse {
 pub struct RadioModeRequest {
     /// 目标射频模式: auto, lte, nr
     pub mode: RadioMode,
+}
+
+/// 射频模式切换结果（含 5G 自动修复信息）
+#[derive(Debug, Serialize, Default, Clone)]
+pub struct RadioModeSwitchOutcome {
+    /// 实际生效的射频模式: auto | lte | nr
+    pub mode: String,
+    /// ofono TechnologyPreference 原始值
+    pub technology_preference: String,
+    /// 是否触发了强制 5G SA 重新注册
+    pub forced_5g: bool,
+    /// 5G 注册状态描述
+    pub nr_state: String,
+    /// 数据连接是否已激活
+    pub data_active: bool,
+    /// 面向用户的提示信息
+    pub message: String,
+}
+
+/// 强制 5G SA 重新注册结果
+#[derive(Debug, Serialize, Default, Clone)]
+pub struct Force5gResponse {
+    /// 是否成功
+    pub success: bool,
+    /// 当前 SIM 的 PLMN（MCC+MNC）
+    pub plmn: String,
+    /// 5G 注册状态描述
+    pub registration: String,
+    /// 数据连接是否已激活
+    pub data_active: bool,
+    /// 面向用户的提示信息
+    pub message: String,
 }
 
 /// 频段锁定状态（4G/5G 统一结构）

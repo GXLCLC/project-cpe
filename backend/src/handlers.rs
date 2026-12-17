@@ -20,14 +20,17 @@ use axum::{
 };
 use serde_json::json;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
+use lazy_static::lazy_static;
 use zbus::Connection;
 
 use crate::{
     dbus::{
-        get_airplane_mode, get_all_apn_contexts, get_data_connection_status, get_device_info_data,
+        ensure_data_active, force_5g_sa_registration, get_airplane_mode, get_all_apn_contexts,
+        get_data_connection_status, get_device_info_data,
         get_network_info_data, get_qos_info_data, get_radio_mode, get_roaming_status, get_serving_cell_info,
         get_sim_info_data, send_at_command, set_airplane_mode, set_apn_properties, set_data_connection,
-        set_radio_mode, set_roaming_allowed,
+        set_radio_mode, set_roaming_allowed, switch_radio_mode_smart,
     },
     iptables::flush_iptables,
     models::*,
@@ -42,6 +45,32 @@ use crate::{
     },
 };
 use std::process::Command;
+
+/// 小区信息缓存 TTL：减少仪表盘高频轮询触发的 AT 指令数量
+const CELLS_CACHE_TTL: Duration = Duration::from_millis(2500);
+/// QoS 信息缓存 TTL
+const QOS_CACHE_TTL: Duration = Duration::from_millis(2500);
+
+struct CellsCacheEntry {
+    fetched_at: Option<Instant>,
+    result: Option<Result<CellsResponse, String>>,
+}
+
+struct QosCacheEntry {
+    fetched_at: Option<Instant>,
+    data: Option<QosInfoResponse>,
+}
+
+lazy_static! {
+    static ref CELLS_CACHE: std::sync::Mutex<CellsCacheEntry> = std::sync::Mutex::new(CellsCacheEntry {
+        fetched_at: None,
+        result: None,
+    });
+    static ref QOS_CACHE: std::sync::Mutex<QosCacheEntry> = std::sync::Mutex::new(QosCacheEntry {
+        fetched_at: None,
+        data: None,
+    });
+}
 
 /// 处理 OPTIONS 请求（CORS 预检）
 pub async fn options_handler() -> impl IntoResponse {
@@ -167,7 +196,36 @@ pub(crate) async fn collect_cells(conn: &Connection) -> Result<CellsResponse, St
 }
 
 pub async fn get_cells(State(conn): State<Arc<Connection>>) -> impl IntoResponse {
+    // 命中短 TTL 缓存时直接返回，降低仪表盘 1 秒轮询对 AT 通道的压力
+    let cached = {
+        if let Ok(guard) = CELLS_CACHE.lock() {
+            match (guard.fetched_at, guard.result.as_ref()) {
+                (Some(ts), Some(res)) if ts.elapsed() < CELLS_CACHE_TTL => Some(res.clone()),
+                _ => None,
+            }
+        } else {
+            None
+        }
+    };
+
+    if let Some(res) = cached {
+        return match res {
+            Ok(data) => (
+                StatusCode::OK,
+                Json(ApiResponse::success_with_message("Success", data)),
+            ),
+            Err(msg) => (
+                StatusCode::OK,
+                Json(ApiResponse::<CellsResponse>::error(msg)),
+            ),
+        };
+    }
+
     let result = collect_cells(&conn).await;
+    if let Ok(mut guard) = CELLS_CACHE.lock() {
+        guard.fetched_at = Some(Instant::now());
+        guard.result = Some(result.clone());
+    }
 
     match result {
         Ok(data) => (
@@ -577,11 +635,35 @@ pub async fn get_network_info(State(conn): State<Arc<Connection>>) -> impl IntoR
 /// }
 /// ```
 pub async fn get_qos_info(State(conn): State<Arc<Connection>>) -> impl IntoResponse {
-    match get_qos_info_data(&conn).await {
-        Ok(data) => (
+    // 命中短 TTL 缓存时直接返回，避免高频 AT+CGEQOSRDP 占用 AT 通道
+    let cached = {
+        if let Ok(guard) = QOS_CACHE.lock() {
+            match (guard.fetched_at, guard.data.as_ref()) {
+                (Some(ts), Some(data)) if ts.elapsed() < QOS_CACHE_TTL => Some(data.clone()),
+                _ => None,
+            }
+        } else {
+            None
+        }
+    };
+    if let Some(data) = cached {
+        return (
             StatusCode::OK,
             Json(ApiResponse::success_with_message("Success", data)),
-        ),
+        );
+    }
+
+    match get_qos_info_data(&conn).await {
+        Ok(data) => {
+            if let Ok(mut guard) = QOS_CACHE.lock() {
+                guard.fetched_at = Some(Instant::now());
+                guard.data = Some(data.clone());
+            }
+            (
+                StatusCode::OK,
+                Json(ApiResponse::success_with_message("Success", data)),
+            )
+        }
         Err(e) => (
             StatusCode::OK,
             Json(ApiResponse::<QosInfoResponse>::error(format!(
@@ -1261,28 +1343,63 @@ pub async fn set_radio_mode_handler(
     State(conn): State<Arc<Connection>>,
     Json(payload): Json<RadioModeRequest>,
 ) -> impl IntoResponse {
-    match set_radio_mode(&conn, payload.mode.clone()).await {
-        Ok(_) => {
-            let mode_str = match payload.mode {
-                RadioMode::Auto => "4G/5G Auto",
-                RadioMode::LteOnly => "4G LTE Only",
-                RadioMode::NrOnly => "5G NR Only",
-            };
-            (
-                StatusCode::OK,
-                Json(ApiResponse::success_with_message(
-                    format!("Radio mode set to {}", mode_str),
-                    json!({}),
-                )),
-            )
-        }
+    match switch_radio_mode_smart(&conn, payload.mode.clone()).await {
+        Ok(outcome) => (
+            StatusCode::OK,
+            Json(ApiResponse::success_with_message(
+                outcome.message.clone(),
+                outcome,
+            )),
+        ),
         Err(e) => (
             StatusCode::OK,
-            Json(ApiResponse::<serde_json::Value>::error(format!(
-                "Failed to set radio mode: {}",
-                e
-            ))),
+            Json(ApiResponse::<RadioModeSwitchOutcome>::error(e)),
         ),
+    }
+}
+
+/// POST /api/network/force-5g - 强制重新注册 5G SA
+///
+/// 用于修复特定基带固件在 4G→5G 切换后停在 LTE 或 5G 受限服务（C5GREG stat=8）的问题。
+/// 流程：读取当前 PLMN → AT+COPS=1,2,"<PLMN>",11 强制 5G SA 注册 → 轮询确认注册成功
+/// → AT+COPS=0 恢复自动选网 → 确保数据连接激活。若当前为仅 4G 模式会先切回自动模式。
+pub async fn force_5g_handler(State(conn): State<Arc<Connection>>) -> impl IntoResponse {
+    // 仅 4G 模式下先切回自动，避免 SPTESTMODE 与手动 5G 选网冲突
+    if let Ok(radio) = get_radio_mode(&conn).await {
+        if radio.mode == "lte" {
+            let _ = tokio::time::timeout(
+                std::time::Duration::from_secs(8),
+                set_radio_mode(&conn, RadioMode::Auto),
+            )
+            .await;
+            tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+        }
+    }
+
+    match force_5g_sa_registration(&conn).await {
+        Ok(result) => (
+            StatusCode::OK,
+            Json(ApiResponse::success_with_message(
+                result.message.clone(),
+                result,
+            )),
+        ),
+        Err(e) => {
+            // 修复失败时回退自动模式并尽量恢复 4G 数据
+            let _ = tokio::time::timeout(
+                std::time::Duration::from_secs(8),
+                set_radio_mode(&conn, RadioMode::Auto),
+            )
+            .await;
+            let _ = ensure_data_active(&conn).await;
+            (
+                StatusCode::OK,
+                Json(ApiResponse::<Force5gResponse>::error(format!(
+                    "修复 5G 注册失败: {}",
+                    e
+                ))),
+            )
+        }
     }
 }
 

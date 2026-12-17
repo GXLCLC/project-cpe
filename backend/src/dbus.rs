@@ -17,10 +17,11 @@ use tracing::{info, warn};
 use zbus::{proxy, zvariant::OwnedValue, Connection, Proxy};
 
 use crate::models::{
-    AirplaneModeResponse, ApnContext, DeviceInfoResponse, NetworkInfoResponse, QosInfoResponse, RadioMode,
-    RadioModeResponse, ServingCell, SimInfoResponse,
+    AirplaneModeResponse, ApnContext, DeviceInfoResponse, Force5gResponse, NetworkInfoResponse,
+    QosInfoResponse, RadioMode, RadioModeResponse, RadioModeSwitchOutcome, ServingCell,
+    SimInfoResponse,
 };
-use crate::serial::with_serial;
+use crate::serial::{lock_serial_timeout, with_serial, AT_COMMAND_TIMEOUT, SERIAL_LOCK_TIMEOUT};
 
 /// ofono NetworkMonitor 代理接口
 #[proxy(
@@ -117,20 +118,46 @@ pub trait Modem {
     fn set_property(&self, name: &str, value: zbus::zvariant::Value<'_>) -> zbus::Result<()>;
 }
 
-/// 通过 D-Bus 发送 AT 指令
+/// 通过 D-Bus 发送 AT 指令（带默认超时，防止卡死全局串行锁）
 ///
 /// # Arguments
 /// * `conn` - D-Bus 连接
 /// * `cmd` - AT 指令字符串
 ///
 /// # Returns
-/// AT 指令的响应结果
-pub async fn send_at_command(conn: &Connection, cmd: &str) -> zbus::Result<String> {
-    with_serial(async {
-        let proxy = Proxy::new(conn, "org.ofono", "/ril_0", "org.ofono.Modem").await?;
-        let result: String = proxy.call("SendAtcmd", &(cmd)).await?;
+/// AT 指令的响应结果，或超时/通道忙错误信息
+pub async fn send_at_command(conn: &Connection, cmd: &str) -> Result<String, String> {
+    send_at_command_with_timeout(conn, cmd, AT_COMMAND_TIMEOUT).await
+}
+
+/// 通过 D-Bus 发送 AT 指令，并指定最大等待时间
+pub async fn send_at_command_with_timeout(
+    conn: &Connection,
+    cmd: &str,
+    timeout: std::time::Duration,
+) -> Result<String, String> {
+    let fut = async {
+        let _guard = lock_serial_timeout(SERIAL_LOCK_TIMEOUT)
+            .await
+            .ok_or_else(|| "AT/D-Bus 通道繁忙，请稍后重试".to_string())?;
+        let proxy = Proxy::new(conn, "org.ofono", "/ril_0", "org.ofono.Modem")
+            .await
+            .map_err(|e| format!("D-Bus error: {}", e))?;
+        let result: String = proxy
+            .call("SendAtcmd", &(cmd))
+            .await
+            .map_err(|e| format!("AT command failed: {}", e))?;
         Ok(result)
-    }).await
+    };
+
+    match tokio::time::timeout(timeout, fut).await {
+        Ok(result) => result,
+        Err(_) => Err(format!(
+            "AT command timed out after {}s: {}",
+            timeout.as_secs(),
+            cmd
+        )),
+    }
 }
 
 /// 获取服务小区信息
@@ -961,7 +988,18 @@ pub async fn get_device_info_data(conn: &Connection) -> zbus::Result<DeviceInfoR
 /// # Returns
 /// QoS信息结构
 pub async fn get_qos_info_data(conn: &Connection) -> zbus::Result<QosInfoResponse> {
-    let response = send_at_command(conn, "AT+CGEQOSRDP").await?;
+    let response = match send_at_command(conn, "AT+CGEQOSRDP").await {
+        Ok(r) => r,
+        Err(e) => {
+            // AT 超时/通道忙时不阻塞整个 QoS 接口，返回空值并附带错误信息
+            return Ok(QosInfoResponse {
+                qci: 0,
+                dl_speed: 0,
+                ul_speed: 0,
+                raw_response: Some(format!("Error: {}", e)),
+            });
+        }
+    };
     
     // 解析 +CGEQOSRDP: <cid>,<QCI>,[<DL_GBR>,<UL_GBR>],[<DL_MBR>,<UL_MBR>],[<DL_AMBR>,<UL_AMBR>]
     let parsed = parse_qos_response(&response);
@@ -1166,6 +1204,343 @@ pub async fn set_radio_mode(conn: &Connection, mode: RadioMode) -> zbus::Result<
         
         Ok(())
     }).await
+}
+
+// ============ 5G SA 注册状态检测与强制重注册 ============
+
+/// 5G NR 注册状态
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NrRegistrationState {
+    /// 已正常注册 5G
+    Registered,
+    /// 仅紧急服务/受限（常见于 4G→5G 切换后未重新注册，C5GREG stat=8）
+    Limited,
+    /// 正在搜网注册
+    Searching,
+    /// 未注册
+    NotRegistered,
+    /// 无法判断
+    Unknown,
+}
+
+fn nr_state_label(state: NrRegistrationState) -> &'static str {
+    match state {
+        NrRegistrationState::Registered => "已注册 5G",
+        NrRegistrationState::Limited => "仅紧急服务(受限)",
+        NrRegistrationState::Searching => "搜索注册中",
+        NrRegistrationState::NotRegistered => "未注册 5G",
+        NrRegistrationState::Unknown => "未知",
+    }
+}
+
+/// 解析 +C5GREG: / +CEREG: 响应中的 (stat, AcT)
+fn parse_reg_info(response: &str, prefix: &str) -> Option<(u8, Option<u8>)> {
+    for line in response.lines() {
+        let line = line.trim();
+        if let Some(rest) = line.strip_prefix(prefix) {
+            let parts: Vec<&str> = rest
+                .split(',')
+                .map(|p| p.trim().trim_matches('"'))
+                .collect();
+            if parts.len() >= 2 {
+                if let Ok(stat) = parts[1].parse::<u8>() {
+                    let act = parts.get(4).and_then(|v| v.parse::<u8>().ok());
+                    return Some((stat, act));
+                }
+            }
+        }
+    }
+    None
+}
+
+async fn is_ofono_registered(conn: &Connection) -> bool {
+    match NetworkRegistrationProxy::new(conn).await {
+        Ok(proxy) => match proxy.get_properties().await {
+            Ok(props) => props
+                .get("Status")
+                .and_then(|v| String::try_from(v.clone()).ok())
+                .map(|s| s == "registered" || s == "roaming")
+                .unwrap_or(false),
+            Err(_) => false,
+        },
+        Err(_) => false,
+    }
+}
+
+/// 查询当前 5G 注册状态（直接读取模组 C5GREG/CEREG，避免 ofono 缓存偏差）
+pub async fn query_nr_registration(conn: &Connection) -> NrRegistrationState {
+    let c5 = send_at_command(conn, "AT+C5GREG?").await.unwrap_or_default();
+    if let Some((stat, _act)) = parse_reg_info(&c5, "+C5GREG:") {
+        match stat {
+            1 | 5 => return NrRegistrationState::Registered,
+            8 => {
+                // 部分固件 stat=8 实际已注册 5G SA，需结合 ofono 状态判断
+                return if is_ofono_registered(conn).await {
+                    NrRegistrationState::Registered
+                } else {
+                    NrRegistrationState::Limited
+                };
+            }
+            2 => return NrRegistrationState::Searching,
+            0 | 3 => return NrRegistrationState::NotRegistered,
+            _ => {}
+        }
+    }
+    let cereg = send_at_command(conn, "AT+CEREG?").await.unwrap_or_default();
+    if let Some((stat, act)) = parse_reg_info(&cereg, "+CEREG:") {
+        if act == Some(11) {
+            match stat {
+                1 | 5 => return NrRegistrationState::Registered,
+                8 => {
+                    return if is_ofono_registered(conn).await {
+                        NrRegistrationState::Registered
+                    } else {
+                        NrRegistrationState::Limited
+                    };
+                }
+                2 => return NrRegistrationState::Searching,
+                0 | 3 => return NrRegistrationState::NotRegistered,
+                _ => {}
+            }
+        }
+    }
+    NrRegistrationState::Unknown
+}
+
+/// 读取当前 SIM 的 PLMN（MCC+MNC）
+pub async fn get_operator_plmn(conn: &Connection) -> Result<String, String> {
+    let mut mcc = String::new();
+    let mut mnc = String::new();
+    if let Ok(proxy) = SimManagerProxy::new(conn).await {
+        if let Ok(props) = proxy.get_properties().await {
+            mcc = props
+                .get("MobileCountryCode")
+                .and_then(|v| String::try_from(v.clone()).ok())
+                .unwrap_or_default();
+            mnc = props
+                .get("MobileNetworkCode")
+                .and_then(|v| String::try_from(v.clone()).ok())
+                .unwrap_or_default();
+        }
+    }
+    if mcc.is_empty() || mnc.is_empty() {
+        if let Ok(proxy) = NetworkRegistrationProxy::new(conn).await {
+            if let Ok(props) = proxy.get_properties().await {
+                if mcc.is_empty() {
+                    mcc = props
+                        .get("MobileCountryCode")
+                        .and_then(|v| String::try_from(v.clone()).ok())
+                        .unwrap_or_default();
+                }
+                if mnc.is_empty() {
+                    mnc = props
+                        .get("MobileNetworkCode")
+                        .and_then(|v| String::try_from(v.clone()).ok())
+                        .unwrap_or_default();
+                }
+            }
+        }
+    }
+    mcc.retain(|c| c.is_ascii_digit());
+    mnc.retain(|c| c.is_ascii_digit());
+    if mcc.is_empty() || mnc.is_empty() {
+        return Err("无法获取当前 SIM 的 MCC/MNC".to_string());
+    }
+    Ok(format!("{}{}", mcc, mnc))
+}
+
+/// 确保移动数据连接处于激活状态（带重试与超时，避免拖死调用方）
+pub async fn ensure_data_active(conn: &Connection) -> bool {
+    for attempt in 0..3 {
+        if let Ok(true) = get_data_connection_status(conn).await {
+            return true;
+        }
+        if let Ok(Ok(())) =
+            tokio::time::timeout(std::time::Duration::from_secs(8), set_data_connection(conn, true)).await
+        {
+            tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+            if let Ok(true) = get_data_connection_status(conn).await {
+                return true;
+            }
+        }
+        if attempt < 2 {
+            tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+        }
+    }
+    false
+}
+
+/// 强制完成一次 5G SA 重新注册
+///
+/// 背景：UDX710 在联通卡从仅 4G 切回自动/仅 5G 时，基带可能停留在 LTE 或
+/// 仅在 NR 小区上进入受限服务（C5GREG stat=8），不会自行重新发起 5GS 注册。
+/// 通过手动选网并指定 5G 接入技术（AT+COPS=1,2,"<PLMN>",11）可触发一次
+/// 全新的 5G SA 注册，成功后切回自动选网（AT+COPS=0）并保持 5G。
+///
+/// 注意：ofono 的 SendAtcmd 对该指令常返回 "Operation failed"，但基带实际已执行，
+/// 因此不能以命令返回值为准，必须以 C5GREG/CEREG 回读为准。
+pub async fn force_5g_sa_registration(conn: &Connection) -> Result<Force5gResponse, String> {
+    let plmn = get_operator_plmn(conn).await?;
+    let cmd = format!("AT+COPS=1,2,\"{}\",11", plmn);
+    let manual_resp =
+        send_at_command_with_timeout(conn, &cmd, std::time::Duration::from_secs(12)).await;
+
+    let mut state = NrRegistrationState::Unknown;
+    let mut ok = false;
+    for _ in 0..12 {
+        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+        state = query_nr_registration(conn).await;
+        if state == NrRegistrationState::Registered {
+            ok = true;
+            break;
+        }
+    }
+
+    // 无论成功与否都恢复自动选网，避免残留手动选网状态
+    let _ = send_at_command_with_timeout(conn, "AT+COPS=0", std::time::Duration::from_secs(8)).await;
+    tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+
+    if ok {
+        // COPS=0 后确认仍然注册在 5G（最多再等 4 秒）
+        for _ in 0..2 {
+            state = query_nr_registration(conn).await;
+            if state == NrRegistrationState::Registered {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+        }
+        ok = state == NrRegistrationState::Registered;
+    }
+
+    if !ok {
+        let detail = match manual_resp {
+            Ok(_) => "命令已执行".to_string(),
+            Err(e) => e,
+        };
+        return Err(format!(
+            "强制 5G 注册未成功（当前状态：{}；{}）",
+            nr_state_label(state),
+            detail
+        ));
+    }
+
+    let data_active = ensure_data_active(conn).await;
+    Ok(Force5gResponse {
+        success: true,
+        plmn: plmn.clone(),
+        registration: nr_state_label(state).to_string(),
+        data_active,
+        message: format!(
+            "已强制完成 5G SA 重新注册（PLMN {}，{}）",
+            plmn,
+            if data_active { "数据连接正常" } else { "请检查移动数据开关" }
+        ),
+    })
+}
+
+/// 切换射频模式，并在包含 5G 的目标模式下校验/修复 5G SA 注册
+///
+/// - 目标为 lte：仅设置偏好并确保数据连接
+/// - 目标为 auto / nr：先等待基带自行注册 5G；若未注册（含 stat=8 受限），
+///   自动执行一次强制 5G SA 重新注册；仍失败则回退到自动模式并恢复 4G 数据，
+///   返回明确错误信息。
+pub async fn switch_radio_mode_smart(
+    conn: &Connection,
+    mode: RadioMode,
+) -> Result<RadioModeSwitchOutcome, String> {
+    let ofono_value = mode.to_ofono_value();
+    match tokio::time::timeout(std::time::Duration::from_secs(8), set_radio_mode(conn, mode.clone())).await {
+        Ok(Ok(())) => {}
+        Ok(Err(e)) => return Err(format!("设置射频模式失败: {}", e)),
+        Err(_) => return Err("设置射频模式超时（基带忙，请稍后重试）".to_string()),
+    }
+
+    let mode_name = match mode {
+        RadioMode::Auto => "auto",
+        RadioMode::LteOnly => "lte",
+        RadioMode::NrOnly => "nr",
+    };
+
+    if mode == RadioMode::LteOnly {
+        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+        let data_active = ensure_data_active(conn).await;
+        return Ok(RadioModeSwitchOutcome {
+            mode: mode_name.to_string(),
+            technology_preference: ofono_value.to_string(),
+            forced_5g: false,
+            nr_state: "not_required".to_string(),
+            data_active,
+            message: "射频模式已切换为仅 4G LTE".to_string(),
+        });
+    }
+
+    // 等待基带自行注册 5G（最多约 6 秒；正常网络通常很快完成）
+    let mut state = NrRegistrationState::Unknown;
+    for _ in 0..3 {
+        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+        state = query_nr_registration(conn).await;
+        if state == NrRegistrationState::Registered {
+            break;
+        }
+    }
+
+    let mut forced_5g = false;
+    if state != NrRegistrationState::Registered {
+        match force_5g_sa_registration(conn).await {
+            Ok(_) => {
+                forced_5g = true;
+                state = NrRegistrationState::Registered;
+            }
+            Err(e) => {
+                // 5G 注册失败：回退到自动模式并保证 4G 数据可用
+                let _ = tokio::time::timeout(
+                    std::time::Duration::from_secs(8),
+                    set_radio_mode(conn, RadioMode::Auto),
+                )
+                .await;
+                tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+                let fallback_data = ensure_data_active(conn).await;
+                let fallback_msg = if fallback_data {
+                    "5G 注册失败，已回退到 4G/5G 自动模式并恢复 4G 数据"
+                } else {
+                    "5G 注册失败，已回退到 4G/5G 自动模式，请检查移动数据开关"
+                };
+                return Err(format!("{}（{}）", fallback_msg, e));
+            }
+        }
+    }
+
+    let data_active = ensure_data_active(conn).await;
+
+    let target_label = match mode {
+        RadioMode::Auto => "4G/5G 自动",
+        RadioMode::NrOnly => "仅 5G NR",
+        RadioMode::LteOnly => "仅 4G LTE",
+    };
+    let message = if forced_5g {
+        format!(
+            "射频模式已切换为 {}，并自动完成 5G SA 重新注册{}",
+            target_label,
+            if data_active { "，数据连接正常" } else { "，请检查移动数据开关" }
+        )
+    } else if state == NrRegistrationState::Registered {
+        format!(
+            "射频模式已切换为 {}，5G 已正常注册{}",
+            target_label,
+            if data_active { "，数据连接正常" } else { "，请检查移动数据开关" }
+        )
+    } else {
+        format!("射频模式已切换为 {}", target_label)
+    };
+
+    Ok(RadioModeSwitchOutcome {
+        mode: mode_name.to_string(),
+        technology_preference: ofono_value.to_string(),
+        forced_5g,
+        nr_state: nr_state_label(state).to_string(),
+        data_active,
+        message,
+    })
 }
 
 // ============ 电话相关 D-Bus 接口 ============

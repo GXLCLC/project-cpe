@@ -72,7 +72,7 @@ import Grid from '@mui/material/Grid'
 import { api, type RadioMode, type BandLockStatus, type BandLockRequest } from '../api'
 import { useRefreshInterval } from '../contexts/RefreshContext'
 import ErrorSnackbar from '../components/ErrorSnackbar'
-import type { CellsResponse, OperatorListResponse, CellLocationResponse, CellLockStatusResponse, NetworkInterfaceInfo, IpAddress, ApnContext } from '../api/types'
+import type { CellsResponse, OperatorListResponse, CellLocationResponse, CellLockStatusResponse, NetworkInterfaceInfo, IpAddress, ApnContext, NetworkInfo } from '../api/types'
 
 // UDX710 设备支持的频段列表
 const LTE_FDD_BANDS = [1, 3, 5, 8]
@@ -112,6 +112,8 @@ export default function NetworkPage() {
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
   const [tabValue, setTabValue] = useState(0)
+  const [networkInfo, setNetworkInfo] = useState<NetworkInfo | null>(null)
+  const [repairing5g, setRepairing5g] = useState(false)
   
   const [cellsInfo, setCellsInfo] = useState<CellsResponse | null>(null)
   const [operators, setOperators] = useState<OperatorListResponse | null>(null)
@@ -244,12 +246,13 @@ export default function NetworkPage() {
     setError(null)
     
     try {
-      const [cellsRes, operatorsRes, cellLocRes, cellLockRes, interfacesRes] = await Promise.all([
+      const [cellsRes, operatorsRes, cellLocRes, cellLockRes, interfacesRes, networkRes] = await Promise.all([
         api.getCellsInfo(),
         api.getOperators(),
         api.getCellLocationInfo(),
         api.getCellLockStatus(),
         api.getNetworkInterfaces(),
+        api.getNetworkInfo(),
       ])
       
       if (cellsRes.data) setCellsInfo(cellsRes.data)
@@ -257,6 +260,7 @@ export default function NetworkPage() {
       if (cellLocRes.data) setCellLocation(cellLocRes.data)
       if (cellLockRes.data) setCellLockStatus(cellLockRes.data)
       if (interfacesRes.data) setInterfaces(interfacesRes.data.interfaces)
+      if (networkRes.data) setNetworkInfo(networkRes.data)
 
       if (includeApn) {
         const apnRes = await api.getApnList()
@@ -481,20 +485,44 @@ export default function NetworkPage() {
     }
   }
 
-  // 切换射频模式
+  // 切换射频模式（后端会校验 5G 注册，必要时自动强制重注册 5G SA）
   const handleRadioModeChange = async (mode: RadioMode) => {
     setModeLoading(true)
     setError(null)
     try {
       const response = await api.setRadioMode(mode)
-      setSuccess(response.message || '射频模式已切换')
-      setCurrentRadioMode(mode)
-      // 3秒后刷新频段配置（不影响用户正在编辑的其他内容）
-      setTimeout(() => void loadBandLockConfig(), 3000)
+      if (response.status === 'ok') {
+        setSuccess(response.message || '射频模式已切换')
+        setCurrentRadioMode(mode)
+      } else {
+        setError(response.message || '切换射频模式失败')
+      }
+      // 刷新小区/网络与频段配置（后端强制 5G 注册可能需要数秒）
+      setTimeout(() => { void loadData(); void loadBandLockConfig() }, 1500)
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {
       setModeLoading(false)
+    }
+  }
+
+  // 强制重新注册 5G SA（修复联通卡 4G→5G 切换后无法回 5G / 5G 受限）
+  const handleForce5gRegistration = async () => {
+    setRepairing5g(true)
+    setError(null)
+    try {
+      const response = await api.force5gRegistration()
+      if (response.status === 'ok') {
+        setSuccess(response.message || '5G 注册已修复')
+        setCurrentRadioMode('auto')
+      } else {
+        setError(response.message || '修复 5G 注册失败')
+      }
+      setTimeout(() => { void loadData(); void loadBandLockConfig() }, 1500)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setRepairing5g(false)
     }
   }
 
@@ -743,6 +771,28 @@ export default function NetworkPage() {
           查看网络信息、运营商、小区数据和 QoS 参数
         </Typography>
       </Box>
+
+      {/* 5G 注册受限提示（例如 C5GREG stat=8 仅紧急服务） */}
+      {networkInfo?.registration_status === 'emergency' && (
+        <Alert
+          severity="warning"
+          sx={{ mb: 2 }}
+          action={
+            <Button
+              color="inherit"
+              size="small"
+              onClick={() => void handleForce5gRegistration()}
+              disabled={repairing5g || modeLoading}
+              startIcon={repairing5g ? <CircularProgress size={14} /> : <Refresh />}
+            >
+              {repairing5g ? '修复中...' : '修复 5G 注册'}
+            </Button>
+          }
+        >
+          当前网络处于受限状态（<strong>仅紧急服务</strong>），5G 可能未完成正常注册，数据可能不可用。
+          可点击「修复 5G 注册」强制重新注册 5G SA，或先切回自动 / 4G 模式恢复上网。
+        </Alert>
+      )}
 
       {/* Tabs 导航 */}
       <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 2 }}>
@@ -1102,7 +1152,21 @@ export default function NetworkPage() {
                   disabled={modeLoading}
                 />
                 {modeLoading && <CircularProgress size={16} />}
+                <Button
+                  size="small"
+                  variant="outlined"
+                  color="warning"
+                  onClick={() => void handleForce5gRegistration()}
+                  disabled={repairing5g || modeLoading}
+                  startIcon={repairing5g ? <CircularProgress size={14} /> : <Refresh />}
+                  sx={{ ml: 'auto', minHeight: 28, fontSize: '0.72rem', px: 1 }}
+                >
+                  {repairing5g ? '修复中...' : '修复 5G 注册'}
+                </Button>
               </Stack>
+              <Typography variant="caption" color="text.secondary" sx={{ mt: 0.75, display: 'block' }}>
+                切换模式后若仍停留在 4G 或 5G 受限，可点击「修复 5G 注册」强制重新注册 5G SA
+              </Typography>
             </Box>
 
             <Divider sx={{ my: 1.5 }} />

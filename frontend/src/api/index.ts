@@ -31,6 +31,7 @@ import type {
   RadioMode,
   RadioModeRequest,
   RadioModeResponse,
+  Force5gResult,
   BandLockStatus,
   BandLockRequest,
   CellLockStatusResponse,
@@ -242,12 +243,20 @@ class UDX710API {
     return request<ApiResponse<RadioModeResponse>>('/radio-mode')
   }
 
-  // 设置射频模式
+  // 设置射频模式（后端会校验 5G 注册，必要时自动强制重新注册 5G SA）
   async setRadioMode(mode: RadioMode) {
     const body: RadioModeRequest = { mode }
-    return request<ApiResponse<Record<string, never>>>('/radio-mode', {
+    return request<ApiResponse<Record<string, unknown>>>('/radio-mode', {
       method: 'POST',
       body: JSON.stringify(body),
+    })
+  }
+
+  // 强制重新注册 5G SA（修复 4G→5G 切换后无法回 5G / 5G 受限）
+  async force5gRegistration() {
+    return request<ApiResponse<Force5gResult>>('/network/force-5g', {
+      method: 'POST',
+      body: JSON.stringify({}),
     })
   }
 

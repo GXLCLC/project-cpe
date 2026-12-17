@@ -12,12 +12,21 @@
 //!
 //! This module provides a global lock to serialize all DBus and AT command operations
 //! to prevent "org.ofono.Error.InProgress: Operation already in progress" errors.
+//! A bounded-wait helper is also provided so a busy channel cannot block HTTP
+//! handlers forever.
 
 use std::future::Future;
-use tokio::sync::Mutex;
+use std::time::Duration;
+use tokio::sync::{Mutex, MutexGuard};
 
 /// Global mutex to serialize DBus/AT operations
 static DBUS_LOCK: Mutex<()> = Mutex::const_new(());
+
+/// Default timeout for a single AT command round trip
+pub const AT_COMMAND_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// Default bounded wait when acquiring the global serial lock
+pub const SERIAL_LOCK_TIMEOUT: Duration = Duration::from_secs(6);
 
 /// Execute a future while holding the global DBus lock
 ///
@@ -38,3 +47,14 @@ where
     f.await
 }
 
+/// Acquire the global DBus/AT lock with a bounded wait.
+///
+/// Returns `None` when the channel has been busy longer than `timeout`.
+/// The caller should turn that into a retryable error instead of queuing up
+/// more work behind a stuck command.
+pub async fn lock_serial_timeout(timeout: Duration) -> Option<MutexGuard<'static, ()>> {
+    match tokio::time::timeout(timeout, DBUS_LOCK.lock()).await {
+        Ok(guard) => Some(guard),
+        Err(_) => None,
+    }
+}

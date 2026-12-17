@@ -253,6 +253,7 @@ async fn main() -> Result<()> {
         .route("/api/network/operators/scan", get(scan_operators_handler).options(options_handler))
         .route("/api/network/register-manual", post(register_operator_manual_handler).options(options_handler))
         .route("/api/network/register-auto", post(register_operator_auto_handler).options(options_handler))
+        .route("/api/network/force-5g", post(force_5g_handler).options(options_handler))
         // ========== 小区信息接口 ==========
         .route("/api/cells", get(get_cells).options(options_handler))
         .route("/api/location/cell-info", get(get_cell_location_info).options(options_handler))
