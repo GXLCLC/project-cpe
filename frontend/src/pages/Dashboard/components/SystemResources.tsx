@@ -1,6 +1,12 @@
-import { Box, Card, CardContent, Typography, useTheme } from '@mui/material'
+import { Box, Card, CardContent, IconButton, Tooltip, Typography, useTheme } from '@mui/material'
 import { useEffect, useState } from 'react'
-import { Memory as MemoryIcon, SimCard, Thermostat } from '@mui/icons-material'
+import {
+  Memory as MemoryIcon,
+  SimCard,
+  Thermostat,
+  Visibility,
+  VisibilityOff,
+} from '@mui/icons-material'
 import { formatBytes } from '../utils'
 import {
   BentoProgress,
@@ -53,30 +59,43 @@ const maskPhone = (value: string) => {
   return value
 }
 
-function SimField({ label, value }: { label: string; value: string }) {
+function SimRow({ label, value }: { label: string; value: string }) {
   return (
     <Box
-      component="span"
-      sx={{
-        display: 'inline-flex',
-        alignItems: 'baseline',
-        gap: '5px',
-        whiteSpace: 'nowrap',
-        lineHeight: 1.15,
-        minWidth: 0,
-      }}
+      display="flex"
+      alignItems="center"
+      justifyContent="space-between"
+      gap="6px"
+      sx={{ minWidth: 0, minHeight: 18 }}
     >
-      <Box component="em" sx={{ fontStyle: 'normal', fontSize: '0.62rem', color: 'text.secondary' }}>
+      <Box
+        component="em"
+        sx={{
+          fontStyle: 'normal',
+          fontSize: '0.62rem',
+          color: 'text.secondary',
+          lineHeight: 1.1,
+          whiteSpace: 'nowrap',
+          flex: '0 0 auto',
+        }}
+      >
         {label}
       </Box>
       <Box
         component="b"
+        title={value}
         sx={{
-          fontSize: '0.7rem',
+          fontSize: '0.68rem',
           fontWeight: 650,
           color: 'text.primary',
           fontVariantNumeric: 'tabular-nums',
           fontFamily: '"Geist Mono", "Cascadia Mono", Consolas, monospace',
+          lineHeight: 1.1,
+          minWidth: 0,
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
+          textAlign: 'right',
         }}
       >
         {value}
@@ -102,13 +121,20 @@ function ResourceHead({
       display="flex"
       alignItems="center"
       justifyContent="space-between"
-      gap={0.75}
-      sx={{ mb: '5px', minWidth: 0 }}
+      gap="6px"
+      sx={{ mb: '4px', minWidth: 0 }}
     >
-      <Box display="inline-flex" alignItems="baseline" gap="8px" sx={{ minWidth: 0 }}>
+      <Box display="inline-flex" alignItems="baseline" gap="5px" sx={{ minWidth: 0 }}>
         <Typography
           component="span"
-          sx={{ fontSize: '0.8rem', fontWeight: 650, color: 'text.primary', whiteSpace: 'nowrap', lineHeight: 1.2 }}
+          sx={{
+            fontSize: '0.76rem',
+            fontWeight: 650,
+            color: 'text.primary',
+            whiteSpace: 'nowrap',
+            lineHeight: 1.2,
+            flex: '0 0 auto',
+          }}
         >
           {label}
         </Typography>
@@ -116,7 +142,7 @@ function ResourceHead({
           <Typography
             component="span"
             noWrap
-            sx={{ fontSize: '0.64rem', color: 'text.secondary', lineHeight: 1.2, minWidth: 0 }}
+            sx={{ fontSize: '0.6rem', color: 'text.secondary', lineHeight: 1.2, minWidth: 0 }}
           >
             {meta}
           </Typography>
@@ -125,7 +151,7 @@ function ResourceHead({
       <Typography
         component="span"
         sx={{
-          fontSize: '0.78rem',
+          fontSize: '0.72rem',
           fontWeight: 650,
           color,
           lineHeight: 1.2,
@@ -151,14 +177,14 @@ function DiskRow({ disk }: { disk: DiskInfo }) {
       justifyContent="space-between"
       gap="6px"
       title={`${formatBytes(disk.used_bytes)} / ${formatBytes(disk.total_bytes)}`}
-      sx={{ minWidth: 0, minHeight: 19 }}
+      sx={{ minWidth: 0, minHeight: 17 }}
     >
       <Typography
         component="span"
         noWrap
         title={disk.mount_point}
         sx={{
-          fontSize: '0.7rem',
+          fontSize: '0.68rem',
           fontWeight: 500,
           color: 'text.primary',
           lineHeight: 1.2,
@@ -172,7 +198,7 @@ function DiskRow({ disk }: { disk: DiskInfo }) {
       <Typography
         component="span"
         sx={{
-          fontSize: '0.68rem',
+          fontSize: '0.66rem',
           fontWeight: 650,
           color,
           fontVariantNumeric: 'tabular-nums',
@@ -191,6 +217,7 @@ export function SystemResources({ systemStats, simInfo }: SystemResourcesProps) 
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
   const [now, setNow] = useState(() => new Date())
+  const [showSimInfo, setShowSimInfo] = useState(false)
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 1000)
@@ -230,13 +257,24 @@ export function SystemResources({ systemStats, simInfo }: SystemResourcesProps) 
     return `${minutes} 分`
   })()
   const memory = systemStats?.memory
-  const memoryMeta = memory
-    ? `已用 ${formatBytes(memory.used_bytes)} / 可用 ${formatBytes(memory.available_bytes)}`
-    : undefined
+  // 窄列场景下合并相同单位，避免 1/4 宽度卡片内内存说明被截断
+  const memoryMeta = (() => {
+    if (!memory) return undefined
+    const used = formatBytes(memory.used_bytes)
+    const available = formatBytes(memory.available_bytes)
+    const usedParts = used.split(' ')
+    const availableParts = available.split(' ')
+    if (usedParts.length === 2 && availableParts.length === 2 && usedParts[1] === availableParts[1]) {
+      return `已用 ${usedParts[0]} / 可用 ${available}`
+    }
+    return `已用 ${used} / 可用 ${available}`
+  })()
 
   const simPresent = Boolean(simInfo?.present)
-  const phoneText = maskPhone(simInfo?.phone_numbers?.[0] || '')
-  const iccidText = maskTail(simInfo?.iccid || '', 4, 4)
+  const phoneRaw = simInfo?.phone_numbers?.[0] || ''
+  const iccidRaw = simInfo?.iccid || ''
+  const phoneText = showSimInfo ? (phoneRaw || 'N/A') : maskPhone(phoneRaw)
+  const iccidText = showSimInfo ? (iccidRaw || 'N/A') : maskTail(iccidRaw, 4, 4)
   const mccMncText = `${simInfo?.mcc || '-'} / ${simInfo?.mnc || '-'}`
   const simStatusColor = simPresent
     ? (isDark ? '#4ADE80' : '#16A34A')
@@ -251,23 +289,23 @@ export function SystemResources({ systemStats, simInfo }: SystemResourcesProps) 
           boxSizing: 'border-box',
           display: 'flex',
           flexDirection: 'column',
-          p: '13px 16px !important',
+          p: '12px 12px !important',
         }}
       >
-        {/* 标题行：左侧图标+标题，右侧温度胶囊 + 总体状态 */}
+        {/* 标题行：左侧图标+标题，右侧紧凑温度胶囊 + 总体状态 */}
         <Box
           display="flex"
           alignItems="center"
           justifyContent="space-between"
-          gap={1}
-          sx={{ mb: 0.75, minWidth: 0, flex: '0 0 auto' }}
+          gap="4px"
+          sx={{ mb: 0.6, minWidth: 0, flex: '0 0 auto' }}
         >
-          <Box display="inline-flex" alignItems="center" gap="8px" sx={{ minWidth: 0 }}>
-            <TileIcon><MemoryIcon /></TileIcon>
+          <Box display="inline-flex" alignItems="center" gap="5px" sx={{ minWidth: 0 }}>
+            <TileIcon size={20}><MemoryIcon /></TileIcon>
             <Typography
               component="div"
               sx={{
-                fontSize: '0.84rem',
+                fontSize: '0.74rem',
                 fontWeight: 650,
                 letterSpacing: '-0.015em',
                 color: 'text.primary',
@@ -278,14 +316,14 @@ export function SystemResources({ systemStats, simInfo }: SystemResourcesProps) 
               系统资源
             </Typography>
           </Box>
-          <Box display="inline-flex" alignItems="center" gap="6px" sx={{ flex: '0 0 auto' }}>
+          <Box display="inline-flex" alignItems="center" gap="3px" sx={{ flex: '0 0 auto' }}>
             <SoftPill
               filled={false}
-              height={24}
-              fontSize="0.68rem"
-              sx={{ px: '9px', gap: '5px', color: tempTextColor }}
+              height={22}
+              fontSize="0.62rem"
+              sx={{ px: '6px', gap: '3px', color: tempTextColor }}
             >
-              <Thermostat sx={{ fontSize: 14, color: tempState === 'ok' ? 'text.secondary' : tempColor }} />
+              <Thermostat sx={{ fontSize: 12, color: tempState === 'ok' ? 'text.secondary' : tempColor }} />
               <Box component="span" sx={{ fontWeight: 650, color: tempTextColor, fontVariantNumeric: 'tabular-nums' }}>
                 {mainTemp !== null ? `${mainTemp.toFixed(0)}°C` : '-'}
               </Box>
@@ -298,32 +336,41 @@ export function SystemResources({ systemStats, simInfo }: SystemResourcesProps) 
         <Box
           display="flex"
           alignItems="center"
-          gap="6px"
-          sx={{ mb: 1, color: 'text.secondary', fontSize: '0.68rem', lineHeight: 1.25, flex: '0 0 auto' }}
+          gap="4px"
+          sx={{
+            mb: 0.75,
+            color: 'text.secondary',
+            fontSize: '0.62rem',
+            lineHeight: 1.25,
+            flex: '0 0 auto',
+            minWidth: 0,
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+          }}
         >
-          <Typography component="span" sx={{ fontSize: 'inherit', fontVariantNumeric: 'tabular-nums' }}>
+          <Typography component="span" sx={{ fontSize: 'inherit', fontVariantNumeric: 'tabular-nums', flex: '0 0 auto' }}>
             {formatUtc8Clock(now)}
           </Typography>
-          <Box component="span">·</Box>
-          <Typography component="span" noWrap sx={{ fontSize: 'inherit' }}>
+          <Box component="span" sx={{ flex: '0 0 auto' }}>·</Box>
+          <Typography component="span" noWrap sx={{ fontSize: 'inherit', minWidth: 0 }}>
             已运行 {uptime}
           </Typography>
         </Box>
 
+        {/* 资源主体：CPU / 内存 / 磁盘（单列紧凑，SIM 紧接其上移） */}
         <Box
           sx={{
-            flex: 1,
-            minHeight: 0,
             display: 'flex',
             flexDirection: 'column',
-            gap: '9px',
-            overflow: 'hidden',
+            gap: '8px',
+            minHeight: 0,
+            flex: '0 0 auto',
           }}
         >
           <Box>
             <ResourceHead
               label="CPU"
-              meta={`${cpuLoad?.core_count ?? '-'} 核 · 负载 ${formatLoad(cpuLoad?.load_1min)} / ${formatLoad(cpuLoad?.load_5min)} / ${formatLoad(cpuLoad?.load_15min)}`}
+              meta={`${cpuLoad?.core_count ?? '-'} 核 · 负载 ${formatLoad(cpuLoad?.load_1min)}/${formatLoad(cpuLoad?.load_5min)}/${formatLoad(cpuLoad?.load_15min)}`}
               value={`${cpuPercent.toFixed(0)}%`}
               state={cpuState}
             />
@@ -342,24 +389,17 @@ export function SystemResources({ systemStats, simInfo }: SystemResourcesProps) 
 
           {visibleDisks.length > 0 && (
             <Box>
-              <Box display="flex" alignItems="center" justifyContent="space-between" sx={{ mb: '5px' }}>
-                <Typography component="span" sx={{ fontSize: '0.8rem', fontWeight: 650, color: 'text.primary', lineHeight: 1.2 }}>
+              <Box display="flex" alignItems="center" justifyContent="space-between" gap="6px" sx={{ mb: '3px', minWidth: 0 }}>
+                <Typography component="span" sx={{ fontSize: '0.76rem', fontWeight: 650, color: 'text.primary', lineHeight: 1.2, flex: '0 0 auto' }}>
                   磁盘
                 </Typography>
                 {allDisks.length > visibleDisks.length && (
-                  <Typography component="span" sx={{ fontSize: '0.62rem', color: 'text.secondary', lineHeight: 1.2 }}>
+                  <Typography component="span" noWrap sx={{ fontSize: '0.58rem', color: 'text.secondary', lineHeight: 1.2, minWidth: 0 }}>
                     已跳过 {allDisks.length - visibleDisks.length} 个临时挂载
                   </Typography>
                 )}
               </Box>
-              <Box
-                sx={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-                  columnGap: '14px',
-                  rowGap: '4px',
-                }}
-              >
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: '1px', minWidth: 0 }}>
                 {visibleDisks.map((disk) => (
                   <DiskRow key={`${disk.mount_point}-${disk.fs_type}`} disk={disk} />
                 ))}
@@ -368,23 +408,23 @@ export function SystemResources({ systemStats, simInfo }: SystemResourcesProps) 
           )}
         </Box>
 
-        {/* SIM 卡信息：底部独立区块 */}
+        {/* SIM 卡信息：紧跟磁盘列表上移，眼睛按钮切换敏感信息显示 */}
         <Box
           sx={{
-            mt: 'auto',
-            pt: 1,
+            mt: '8px',
+            pt: '7px',
             borderTop: '1px solid',
             borderColor: 'divider',
             flex: '0 0 auto',
             minWidth: 0,
           }}
         >
-          <Box display="flex" alignItems="center" gap="6px" sx={{ mb: '6px', minWidth: 0 }}>
+          <Box display="flex" alignItems="center" gap="5px" sx={{ mb: '4px', minWidth: 0 }}>
             <Box
               component="span"
               sx={{
-                width: 22,
-                height: 22,
+                width: 20,
+                height: 20,
                 borderRadius: '6px',
                 border: '1px solid',
                 borderColor: 'divider',
@@ -395,31 +435,34 @@ export function SystemResources({ systemStats, simInfo }: SystemResourcesProps) 
                 flex: '0 0 auto',
               }}
             >
-              <SimCard sx={{ fontSize: 13 }} />
+              <SimCard sx={{ fontSize: 12 }} />
             </Box>
             <Typography
               component="span"
-              sx={{ fontSize: '0.74rem', fontWeight: 650, color: 'text.primary', lineHeight: 1.2, whiteSpace: 'nowrap' }}
+              sx={{ fontSize: '0.7rem', fontWeight: 650, color: 'text.primary', lineHeight: 1.2, whiteSpace: 'nowrap' }}
             >
               SIM 卡信息
             </Typography>
-            <SoftPill color={simStatusColor} dot height={20} fontSize="0.62rem">
+            <SoftPill color={simStatusColor} dot height={18} fontSize="0.58rem" sx={{ px: '6px', gap: '3px' }}>
               {simPresent ? '已插入' : '未插入'}
             </SoftPill>
+            <Tooltip title={showSimInfo ? '隐藏敏感信息' : '显示完整信息'}>
+              <IconButton
+                size="small"
+                color="primary"
+                aria-label={showSimInfo ? '隐藏 SIM 卡敏感信息' : '显示 SIM 卡敏感信息'}
+                onClick={() => setShowSimInfo((value) => !value)}
+                sx={{ ml: 'auto', p: '3px', color: 'primary.main' }}
+              >
+                {showSimInfo ? <VisibilityOff sx={{ fontSize: 16 }} /> : <Visibility sx={{ fontSize: 16 }} />}
+              </IconButton>
+            </Tooltip>
           </Box>
 
-          <Box
-            display="flex"
-            alignItems="center"
-            columnGap="9px"
-            rowGap="3px"
-            sx={{ flexWrap: 'wrap', minWidth: 0 }}
-          >
-            <SimField label="号码" value={phoneText} />
-            <Box component="span" sx={{ width: '1px', height: 12, bgcolor: 'divider', flex: '0 0 auto' }} />
-            <SimField label="MCC/MNC" value={mccMncText} />
-            <Box component="span" sx={{ width: '1px', height: 12, bgcolor: 'divider', flex: '0 0 auto' }} />
-            <SimField label="ICCID" value={iccidText} />
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
+            <SimRow label="号码" value={phoneText} />
+            <SimRow label="ICCID" value={iccidText} />
+            <SimRow label="MCC / MNC" value={mccMncText} />
           </Box>
         </Box>
       </CardContent>

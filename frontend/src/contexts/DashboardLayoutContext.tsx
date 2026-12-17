@@ -54,8 +54,9 @@ interface DashboardLayoutContextType {
   resetLayout: () => void
 }
 
-const DASHBOARD_LAYOUT_STORAGE_KEY = 'udx710-dashboard-layout-v10'
+const DASHBOARD_LAYOUT_STORAGE_KEY = 'udx710-dashboard-layout-v11'
 const LEGACY_DASHBOARD_LAYOUT_STORAGE_KEYS = [
+  'udx710-dashboard-layout-v10',
   'udx710-dashboard-layout-v9',
   'udx710-dashboard-layout-v8',
   'udx710-dashboard-layout-v7',
@@ -70,27 +71,27 @@ export const DASHBOARD_GRID_COLUMNS = 12
 export const DASHBOARD_GRID_MAX_ROWS = 20
 const TEXT_WIDGET_CONTENT_LIMIT = 120000
 const IMAGE_WIDGET_CONTENT_LIMIT = 8000000
-const SYSTEM_RESOURCES_DEFAULT_SIZE = { w: 5, h: 5 }
+const SYSTEM_RESOURCES_DEFAULT_SIZE = { w: 3, h: 5 }
 const CUSTOM_WIDGET_DEFAULT_SIZE = { w: 2, h: 2 }
 const CUSTOM_WIDGET_MIN_SIZE = { w: 1, h: 1 }
 
-// Bento 满铺布局（12 列，3.5.5 重新排版）
+// Bento 满铺布局（12 列，3.5.6 调整）
 // 顶部四卡：移动网络 4×2｜公网出口 3×2｜连接质量 3×2｜快捷控制 2×2
-// 短信快捷 12×2，随后：实时网速 7×5 + 系统资源 5×5（温度移入系统资源头部）
+// 短信快捷 12×2，随后：实时网速 9×5 + 系统资源 3×5（占 1/4 宽，置于右侧）
 export const DEFAULT_DASHBOARD_LAYOUT: DashboardLayoutItem[] = [
   { id: 'status', x: 0, y: 0, w: 4, h: 2, minW: 3, minH: 2 },
   { id: 'publicIp', x: 4, y: 0, w: 3, h: 2, minW: 2, minH: 2 },
   { id: 'connection', x: 7, y: 0, w: 3, h: 2, minW: 3, minH: 2 },
   { id: 'quick', x: 10, y: 0, w: 2, h: 2, minW: 2, minH: 2 },
   { id: 'sms', x: 0, y: 2, w: 12, h: 2, minW: 6, minH: 2 },
-  { id: 'speed', x: 0, y: 4, w: 7, h: 5, minW: 5, minH: 5 },
+  { id: 'speed', x: 0, y: 4, w: 9, h: 5, minW: 5, minH: 5 },
   {
     id: 'resources',
-    x: 7,
+    x: 9,
     y: 4,
     w: SYSTEM_RESOURCES_DEFAULT_SIZE.w,
     h: SYSTEM_RESOURCES_DEFAULT_SIZE.h,
-    minW: 4,
+    minW: SYSTEM_RESOURCES_DEFAULT_SIZE.w,
     minH: 4,
   },
 ]
@@ -186,6 +187,16 @@ const LEGACY_DEFAULT_LAYOUTS: Array<Record<string, { x: number; y: number; w: nu
     resources: { x: 8, y: 3, w: 4, h: 5 },
     speed: { x: 0, y: 3, w: 8, h: 5 },
     temperature: { x: 0, y: 8, w: 12, h: 2 },
+  },
+  // v10 / 3.5.5 默认布局（移动网络 4×2，公网出口/连接 3×2，快捷 2×2，短信 12×2，网速 7×5，资源 5×5）
+  {
+    status: { x: 0, y: 0, w: 4, h: 2 },
+    publicIp: { x: 4, y: 0, w: 3, h: 2 },
+    connection: { x: 7, y: 0, w: 3, h: 2 },
+    quick: { x: 10, y: 0, w: 2, h: 2 },
+    sms: { x: 0, y: 2, w: 12, h: 2 },
+    speed: { x: 0, y: 4, w: 7, h: 5 },
+    resources: { x: 7, y: 4, w: 5, h: 5 },
   },
   // v9 / 3.5.2–3.5.4 默认布局（Hero 6×2，连接/快捷 3×2，网速 8×5，资源 4×5，短信 12×2，温度 12×2）
   {

@@ -156,20 +156,17 @@ export function PublicIpCard() {
   const dangerColor = isDark ? '#F87171' : '#DC2626'
   const warnColor = isDark ? '#FBBF24' : '#D97706'
   const successColor = isDark ? '#4ADE80' : '#16A34A'
-  const headerColor = loading ? mutedColor : !info ? dangerColor : showStale ? warnColor : mutedColor
-  const headerLabel = loading
+  // 底部胶囊改为展示定时更新周期（原「刚刚」相对时间移至悬浮提示，顶部周期胶囊已移除）
+  const footerColor = loading ? mutedColor : !info ? dangerColor : showStale ? warnColor : successColor
+  const footerLabel = loading
     ? '查询中'
     : !info
       ? '暂不可用'
-      : showStale
-        ? '旧缓存'
-        : '1 小时更新'
-  const footerColor = loading ? mutedColor : !info ? dangerColor : showStale ? warnColor : successColor
-  const footerLabel = loading
-    ? '正在读取…'
-    : !info
-      ? '尚未更新'
-      : formatRelativeTime(info.updated_at, nowMs)
+      : '1 小时更新'
+  const lastUpdatedText = info
+    ? `最近更新：${formatRelativeTime(info.updated_at, nowMs)}`
+    : '尚未更新'
+  const footerTitle = `${lastUpdatedText}${message ? ` · ${message}` : ''}`
   const messageColor = info ? warnColor : dangerColor
 
   const regionText = loading
@@ -196,11 +193,6 @@ export function PublicIpCard() {
           icon={<Public />}
           title="公网出口"
           marginBottom={0}
-          right={(
-            <SoftPill color={headerColor} height={22} title={message || undefined}>
-              {headerLabel}
-            </SoftPill>
-          )}
         />
 
         <Box sx={{ mt: 0.75, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
@@ -246,7 +238,7 @@ export function PublicIpCard() {
           gap={1}
           sx={{ mt: 'auto', pt: '6px', minWidth: 0 }}
         >
-          <SoftPill color={footerColor} dot height={22} fontSize="0.64rem" title={message || undefined}>
+          <SoftPill color={footerColor} dot height={22} fontSize="0.64rem" title={footerTitle}>
             {footerLabel}
           </SoftPill>
           <Button

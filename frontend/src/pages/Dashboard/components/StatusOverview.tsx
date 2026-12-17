@@ -1,8 +1,7 @@
 import { Box, Card, CardContent, Typography, useTheme } from '@mui/material'
-import { SignalCellularAlt } from '@mui/icons-material'
 import { alpha } from '@mui/material/styles'
 import { formatCarrierName, getCarrierLogo } from '@/utils/carriers'
-import { TileHeader, StatusBadge, SoftPill, type ThresholdState } from './bento'
+import { StatusBadge, SoftPill, type ThresholdState } from './bento'
 import { RatBadge } from '@/components/RatBadge'
 import type {
   CellsResponse,
@@ -16,7 +15,7 @@ interface StatusOverviewProps {
   simInfo?: SimInfo | null
 }
 
-const SIGNAL_BAR_HEIGHTS = [5, 8, 11, 14, 17]
+const SIGNAL_BAR_HEIGHTS = [6, 10, 14, 18, 22]
 
 interface RsrpQuality {
   label: string
@@ -51,6 +50,18 @@ const getRegistrationState = (status?: string): { label: string; state: Threshol
   if (raw === 'searching') return { label: '搜索中', state: 'warn' }
   if (raw === 'unregistered') return { label: '未注册', state: 'warn' }
   return { label: '未知', state: 'warn' }
+}
+
+// 运营商展示名归一化：修正模组返回的全大写/缩写（如 CHINA UNION → China Unicom）
+const normalizeOperatorName = (raw: string): string => {
+  const name = raw.trim()
+  if (!name) return '未知运营商'
+  const upper = name.toUpperCase()
+  if (upper.includes('UNICOM') || upper === 'CHINA UNION') return 'China Unicom'
+  if (upper.includes('MOBILE')) return 'China Mobile'
+  if (upper.includes('TELECOM')) return 'China Telecom'
+  if (upper.includes('BROADNET') || upper === 'CBN') return 'China Broadnet'
+  return name
 }
 
 function HeroMetric({ label, value, title }: { label: string; value: string; title?: string }) {
@@ -112,8 +123,9 @@ export function StatusOverview({
   const mnc = networkInfo?.mnc || simInfo?.mnc
   const rawOperatorName = networkInfo?.operator_name?.trim() || ''
   const mappedOperatorName = mcc && mnc ? formatCarrierName(mcc, mnc) : ''
-  const operatorName = (rawOperatorName && !/^\d+$/.test(rawOperatorName) ? rawOperatorName : mappedOperatorName)
-    || rawOperatorName || mappedOperatorName || '未知运营商'
+  const operatorName = normalizeOperatorName(
+    rawOperatorName && !/^\d+$/.test(rawOperatorName) ? rawOperatorName : mappedOperatorName
+  )
   const carrierLogo = getCarrierLogo(mcc, mnc)
 
   const rsrpDbm = parseRsrpDbm(servingCell?.rsrp ?? servingCell?.ssb_rsrp)
@@ -146,38 +158,27 @@ export function StatusOverview({
           p: '13px 16px !important',
         }}
       >
-        <TileHeader
-          icon={<SignalCellularAlt />}
-          title="移动网络"
-          marginBottom={0}
-          right={(
-            <StatusBadge state={registration.state}>
-              {registration.label}
-            </StatusBadge>
-          )}
-        />
-
-        {/* 运营商 Logo 保留原 SVG（getCarrierLogo），右侧显示信号、百分比与 RAT 胶囊 */}
+        {/* 顶部：原「移动网络」标题与图标已移除，运营商 SVG + 名称 + 信号强度条上移并放大 */}
         <Box
           display="flex"
           alignItems="center"
-          gap="6px"
-          sx={{ mt: '8px', minWidth: 0, minHeight: 32 }}
+          gap="8px"
+          sx={{ minWidth: 0, minHeight: 36, flex: '0 0 auto' }}
         >
           <Box
             component="img"
             src={carrierLogo || undefined}
             alt={operatorName}
             sx={{
-              width: 30,
-              height: 30,
+              width: 36,
+              height: 36,
               flex: '0 0 auto',
-              borderRadius: '8px',
+              borderRadius: '9px',
               border: '1px solid',
               borderColor: dividerColor,
               bgcolor: '#fff',
               objectFit: 'contain',
-              p: '4px',
+              p: '5px',
               boxSizing: 'border-box',
               display: carrierLogo ? 'block' : 'none',
               boxShadow: isDark ? 'none' : '0 1px 2px rgba(0, 0, 0, 0.05)',
@@ -187,9 +188,9 @@ export function StatusOverview({
             component="span"
             noWrap
             sx={{
-              fontSize: '0.82rem',
+              fontSize: '0.98rem',
               fontWeight: 700,
-              letterSpacing: '-0.015em',
+              letterSpacing: '-0.02em',
               color: primaryColor,
               lineHeight: 1.2,
               minWidth: 0,
@@ -207,11 +208,11 @@ export function StatusOverview({
               display: 'inline-flex',
               alignItems: 'flex-end',
               gap: '2px',
-              height: 18,
+              height: 22,
               px: '1px',
               color: rsrpColor,
               flex: '0 0 auto',
-              ml: '2px',
+              ml: '1px',
             }}
           >
             {SIGNAL_BAR_HEIGHTS.map((height, index) => (
@@ -219,9 +220,9 @@ export function StatusOverview({
                 key={height}
                 component="span"
                 sx={{
-                  width: 3,
-                  height: height + 2,
-                  borderRadius: '1px',
+                  width: 4,
+                  height,
+                  borderRadius: '1.2px',
                   bgcolor: rsrpColor,
                   opacity: index < litBars ? 1 : 0.22,
                 }}
@@ -231,7 +232,7 @@ export function StatusOverview({
           <Typography
             component="span"
             sx={{
-              fontSize: '0.84rem',
+              fontSize: '0.95rem',
               fontWeight: 700,
               letterSpacing: '-0.02em',
               color: primaryColor,
@@ -243,13 +244,11 @@ export function StatusOverview({
           >
             {strength}%
           </Typography>
-          <Box sx={{ ml: 'auto', display: 'inline-flex', flex: '0 0 auto' }}>
-            <RatBadge tech={techRaw || servingCell?.tech || cellsInfo?.serving_cell?.tech} />
-          </Box>
         </Box>
 
-        {/* 频段胶囊 */}
-        <Box sx={{ mt: '7px', display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+        {/* 制式与频段胶囊 */}
+        <Box sx={{ mt: '8px', display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+          <RatBadge tech={techRaw || servingCell?.tech || cellsInfo?.serving_cell?.tech} />
           <SoftPill
             title={`当前频段 ${bandLabel}`}
             height={20}
@@ -264,6 +263,9 @@ export function StatusOverview({
           >
             {bandLabel}
           </SoftPill>
+          <Box sx={{ ml: 'auto', display: 'inline-flex', flex: '0 0 auto' }}>
+            <StatusBadge state={registration.state}>{registration.label}</StatusBadge>
+          </Box>
         </Box>
 
         {/* 底部指标：信号 / ARFCN / PCI */}

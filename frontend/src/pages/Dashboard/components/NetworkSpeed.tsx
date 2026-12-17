@@ -81,7 +81,7 @@ const X_AXIS_LABELS = [
 
 const X_GRID_LINES = [25, 50, 75]
 
-const Y_AXIS_WIDTH = 76
+const Y_AXIS_WIDTH = 52
 
 const clampChartY = (value: number) => Math.min(100, Math.max(0, value))
 
@@ -599,10 +599,10 @@ export function NetworkSpeed({ systemStats, speedHistory }: NetworkSpeedProps) {
                   </Typography>
                 </Box>
                 <Box sx={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex', alignItems: 'stretch', gap: 0.75 }}>
-                  {/* 接口名下方：上传在上、下载在下；列宽收紧，右侧趋势图（含横轴）左移 */}
+                  {/* 接口名下方：上传在上、下载在下；左列收紧、Y 轴变窄，趋势图向左扩展并保留小间距 */}
                   <Box
                     sx={{
-                      flex: '0 0 128px',
+                      flex: '0 0 118px',
                       minWidth: 0,
                       display: 'flex',
                       flexDirection: 'column',
@@ -623,7 +623,7 @@ export function NetworkSpeed({ systemStats, speedHistory }: NetworkSpeedProps) {
                       bytesPerSec={iface.rx_bytes_per_sec}
                     />
                   </Box>
-                  {/* 趋势图整体右移，为左侧速率让出空间 */}
+                  {/* 趋势图：与速率数值保留少量间距，绘图区随卡片宽度向右延伸 */}
                   <Box sx={{ flex: 1, minWidth: 0, minHeight: 0 }}>
                     <DualSpeedChart
                       rxData={iface.rxData}

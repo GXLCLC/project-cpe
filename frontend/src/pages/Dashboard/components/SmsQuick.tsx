@@ -9,18 +9,14 @@ import {
   Typography,
   useTheme,
 } from '@mui/material'
-import { ArrowForward, Sms as SmsIcon } from '@mui/icons-material'
+import { ArrowForward, EmailOutlined, Sms as SmsIcon } from '@mui/icons-material'
 import { alpha } from '@mui/material/styles'
-import { api, type SmsMessage, type SimInfo } from '@/api'
+import { api, type SmsMessage } from '@/api'
 import { useRefreshInterval } from '@/contexts/RefreshContext'
 import { SoftPill, TileIcon } from './bento'
 
 const RECENT_SMS_LIMIT = 3
 const SMS_REFRESH_MS = 15000
-
-interface SmsQuickProps {
-  simInfo?: SimInfo | null
-}
 
 const formatShortTime = (timestamp: string) => {
   try {
@@ -36,29 +32,7 @@ const formatShortTime = (timestamp: string) => {
   }
 }
 
-const getCarrierChar = (simInfo?: SimInfo | null) => {
-  const rawMnc = (simInfo?.mnc || '').trim()
-  if (!rawMnc) return '信'
-  const mnc = rawMnc.padStart(2, '0')
-  if (['00', '02', '04', '07', '08'].includes(mnc)) return '移'
-  if (['01', '06', '09'].includes(mnc)) return '联'
-  if (['03', '05', '11'].includes(mnc)) return '电'
-  if (mnc === '15') return '广'
-  return '信'
-}
-
-// 服务号（短号码 / 106 / 100 开头）显示号段前两位，手机号显示归属运营商简称
-const getSmsBadge = (message: SmsMessage, simInfo?: SimInfo | null) => {
-  const digits = (message.phone_number || '').replace(/\D/g, '')
-  if (!digits) return { text: '信', solid: false }
-  const isServiceNumber = digits.length <= 6 || digits.startsWith('106') || digits.startsWith('100')
-  if (isServiceNumber) {
-    return { text: digits.slice(0, 2), solid: false }
-  }
-  return { text: getCarrierChar(simInfo), solid: true }
-}
-
-export function SmsQuick({ simInfo }: SmsQuickProps) {
+export function SmsQuick() {
   const theme = useTheme()
   const navigate = useNavigate()
   const { refreshKey } = useRefreshInterval()
@@ -167,9 +141,7 @@ export function SmsQuick({ simInfo }: SmsQuickProps) {
           </Box>
         ) : (
           <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-            {messages.map((message, index) => {
-              const badge = getSmsBadge(message, simInfo)
-              return (
+            {messages.map((message, index) => (
                 <Box
                   key={message.id ?? `${message.phone_number}-${index}`}
                   sx={{
@@ -186,23 +158,17 @@ export function SmsQuick({ simInfo }: SmsQuickProps) {
                 >
                   <Box
                     component="span"
+                    aria-hidden="true"
                     sx={{
-                      width: 28,
-                      height: 28,
-                      borderRadius: '8px',
-                      border: badge.solid ? 'none' : '1px solid',
-                      borderColor: alpha(primaryMain, 0.14),
-                      bgcolor: badge.solid ? primaryMain : alpha(primaryMain, 0.1),
-                      color: badge.solid ? '#fff' : primaryMain,
-                      display: 'grid',
+                      width: 22,
+                      height: 22,
+                      display: 'inline-grid',
                       placeItems: 'center',
-                      fontSize: '0.62rem',
-                      fontWeight: 700,
-                      lineHeight: 1,
+                      color: primaryMain,
                       flex: '0 0 auto',
                     }}
                   >
-                    {badge.text}
+                    <EmailOutlined sx={{ fontSize: 17 }} />
                   </Box>
                   <Typography
                     component="span"
@@ -248,8 +214,7 @@ export function SmsQuick({ simInfo }: SmsQuickProps) {
                     {formatShortTime(message.timestamp)}
                   </Typography>
                 </Box>
-              )
-            })}
+              ))}
           </Box>
         )}
       </CardContent>

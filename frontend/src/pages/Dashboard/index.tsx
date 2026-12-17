@@ -75,7 +75,7 @@ export default function Dashboard() {
         speedHistory={data.speedHistory}
       />
     ),
-    sms: <SmsQuick simInfo={data.simInfo} />,
+    sms: <SmsQuick />,
   }
 
   widgets.forEach((widget) => {
