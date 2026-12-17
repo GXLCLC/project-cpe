@@ -679,7 +679,7 @@ pub struct PublicIpInfo {
     /// 旧缓存对应的错误原因（无错误时省略）
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
-    /// 数据来源标识：ip9 / ip-api
+    /// 数据来源标识：ip9（ip9.com.cn）
     pub source: String,
 }
 

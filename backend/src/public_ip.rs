@@ -3,7 +3,7 @@
 //! 通过服务端请求第三方接口获取设备当前出口公网 IPv4 与归属地，
 //! 归一化为「移动 / 联通 / 电信 / 广电 / 未知」，并缓存到二进制同级目录的 JSON 文件。
 //!
-//! - 多数据源降级：ip9.com.cn（首选）→ ip-api.com（备份）
+//! - 数据源：ip9.com.cn（唯一第三方来源；失败时保留上一次成功缓存）
 //! - 启动后延迟首次查询，之后每 1 小时自动刷新一次
 //! - 手动刷新与定时刷新共用一把异步锁，同一时刻只允许一个第三方请求
 //! - 刷新失败/超时/限流时保留上一次成功缓存并标记 stale，无缓存则返回明确不可用
@@ -38,8 +38,6 @@ const REFRESH_INTERVAL: Duration = Duration::from_secs(3600);
 const STALE_AFTER: Duration = Duration::from_secs(7200);
 
 const IP9_URL: &str = "https://ip9.com.cn/get";
-const IPAPI_URL: &str =
-    "http://ip-api.com/json/?fields=status,message,query,regionName,city,isp&lang=zh-CN";
 
 static SERVICE: OnceLock<PublicIpService> = OnceLock::new();
 
@@ -100,22 +98,6 @@ struct Ip9Data {
     ip: Option<String>,
     #[serde(default)]
     prov: Option<String>,
-    #[serde(default)]
-    city: Option<String>,
-    #[serde(default)]
-    isp: Option<String>,
-}
-
-#[derive(Debug, Deserialize)]
-struct IpApiResponse {
-    #[serde(default)]
-    status: Option<String>,
-    #[serde(default)]
-    message: Option<String>,
-    #[serde(default)]
-    query: Option<String>,
-    #[serde(default, rename = "regionName")]
-    region_name: Option<String>,
     #[serde(default)]
     city: Option<String>,
     #[serde(default)]
@@ -249,22 +231,11 @@ impl PublicIpService {
     }
 
     async fn fetch_best(&self) -> Result<CachedRecord, String> {
-        let mut errors = Vec::new();
-
         match self.fetch_ip9().await {
-            Ok(record) => return Ok(record),
-            Err(err) => {
-                warn!(provider = "ip9.com.cn", error = %err, "Public IP provider failed");
-                errors.push(format!("ip9.com.cn: {err}"));
-            }
-        }
-
-        match self.fetch_ipapi().await {
             Ok(record) => Ok(record),
             Err(err) => {
-                warn!(provider = "ip-api.com", error = %err, "Public IP provider failed");
-                errors.push(format!("ip-api.com: {err}"));
-                Err(errors.join("；"))
+                warn!(provider = "ip9.com.cn", error = %err, "Public IP provider failed");
+                Err(format!("ip9.com.cn: {err}"))
             }
         }
     }
@@ -283,22 +254,6 @@ impl PublicIpService {
             .await
             .map_err(|err| describe_reqwest_error(&err))?;
         parse_ip9_body(&body)
-    }
-
-    async fn fetch_ipapi(&self) -> Result<CachedRecord, String> {
-        let response = self
-            .client
-            .get(IPAPI_URL)
-            .header(reqwest::header::ACCEPT, "application/json")
-            .send()
-            .await
-            .map_err(|err| describe_reqwest_error(&err))?;
-        check_http_status(response.status())?;
-        let body = response
-            .text()
-            .await
-            .map_err(|err| describe_reqwest_error(&err))?;
-        parse_ipapi_body(&body)
     }
 }
 
@@ -344,24 +299,6 @@ fn parse_ip9_body(body: &str) -> Result<CachedRecord, String> {
     let city = clean_text(data.city.as_deref(), 24);
     let isp = clean_text(data.isp.as_deref(), 120);
     build_record(ip, province, city, &isp, "ip9")
-}
-
-fn parse_ipapi_body(body: &str) -> Result<CachedRecord, String> {
-    let payload: IpApiResponse =
-        serde_json::from_str(body).map_err(|_| "响应 JSON 解析失败".to_string())?;
-    if payload.status.as_deref() != Some("success") {
-        let reason = clean_text(payload.message.as_deref(), 80);
-        return Err(if reason.is_empty() {
-            "查询失败".to_string()
-        } else {
-            reason
-        });
-    }
-    let ip = clean_ipv4(payload.query.as_deref())?;
-    let province = clean_text(payload.region_name.as_deref(), 24);
-    let city = clean_text(payload.city.as_deref(), 24);
-    let isp = clean_text(payload.isp.as_deref(), 120);
-    build_record(ip, province, city, &isp, "ip-api")
 }
 
 fn build_record(
@@ -565,20 +502,6 @@ mod tests {
         assert!(parse_ip9_body(r#"{"ret":500}"#).is_err());
         assert!(parse_ip9_body(r#"{"ret":200,"data":{"ip":"not-an-ip","city":"玉林"}}"#).is_err());
         assert!(parse_ip9_body("not json").is_err());
-    }
-
-    #[test]
-    fn parses_ipapi_success_and_failure_payload() {
-        let body = r#"{"status":"success","country":"中国","regionName":"广西","city":"柳州","isp":"China Unicom Guangxi Province Network","query":"171.38.2.81"}"#;
-        let record = parse_ipapi_body(body).expect("ip-api payload should parse");
-        assert_eq!(record.ipv4, "171.38.2.81");
-        assert_eq!(record.region, "广西柳州");
-        assert_eq!(record.carrier, "联通");
-        assert_eq!(record.source, "ip-api");
-
-        let failed = r#"{"status":"fail","message":"reserved range","query":"10.0.0.1"}"#;
-        let err = parse_ipapi_body(failed).expect_err("reserved IP should fail");
-        assert!(err.contains("reserved range"));
     }
 
     #[test]

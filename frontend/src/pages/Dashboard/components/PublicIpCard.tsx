@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
-import { Box, Button, Card, CardContent, CircularProgress, Tooltip, Typography, useTheme } from '@mui/material'
+import { Box, Card, CardContent, CircularProgress, IconButton, Tooltip, Typography, useTheme } from '@mui/material'
+import { alpha } from '@mui/material/styles'
 import { Public, Refresh } from '@mui/icons-material'
 import { api } from '@/api'
-import { TileHeader, SoftPill } from './bento'
 import type { PublicIpCarrier, PublicIpInfo } from '@/api/types'
 
 const RELATIVE_TICK_MS = 30000
@@ -30,51 +29,8 @@ const formatRelativeTime = (updatedAt: string | undefined, nowMs: number) => {
   return `${Math.floor(hours / 24)} 天前`
 }
 
-function InfoRow({
-  label,
-  children,
-  divider = true,
-}: {
-  label: string
-  children: ReactNode
-  divider?: boolean
-}) {
-  return (
-    <Box
-      display="flex"
-      alignItems="center"
-      justifyContent="space-between"
-      gap={1}
-      sx={{
-        minHeight: 26,
-        borderBottom: divider ? '1px solid' : 'none',
-        borderColor: 'divider',
-        minWidth: 0,
-      }}
-    >
-      <Typography component="span" sx={{ fontSize: '0.68rem', color: 'text.secondary', lineHeight: 1, whiteSpace: 'nowrap' }}>
-        {label}
-      </Typography>
-      <Box display="inline-flex" alignItems="center" gap="6px" sx={{ minWidth: 0 }}>
-        {children}
-      </Box>
-    </Box>
-  )
-}
-
-const valueSx = {
-  fontSize: '0.8rem',
-  fontWeight: 650,
-  color: 'text.primary',
-  lineHeight: 1,
-  fontVariantNumeric: 'tabular-nums',
-  whiteSpace: 'nowrap',
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-} as const
-
 /**
- * 公网出口信息卡片（独立网格卡片）
+ * 公网出口 IP 信息卡片（独立网格卡片）
  *
  * 只调用后端 /api/public-ip 与 /api/public-ip/refresh，不直接访问第三方接口。
  */
@@ -148,27 +104,29 @@ export function PublicIpCard() {
     }
   }, [refreshing])
 
+  const primaryColor = theme.palette.text.primary
   const mutedColor = theme.palette.text.secondary
+  const dividerColor = theme.palette.divider
   const carrier: PublicIpCarrier = info?.carrier ?? '未知'
   const carrierAccent = CARRIER_ACCENTS[carrier] ?? CARRIER_ACCENTS.未知
   const carrierColor = isDark ? carrierAccent.dark : carrierAccent.light
   const showStale = Boolean(info) && (Boolean(info?.stale) || Boolean(message))
   const dangerColor = isDark ? '#F87171' : '#DC2626'
-  const warnColor = isDark ? '#FBBF24' : '#D97706'
+  const warnColor = isDark ? '#FBBF24' : '#F59E0B'
   const successColor = isDark ? '#4ADE80' : '#16A34A'
-  // 底部胶囊改为展示定时更新周期（原「刚刚」相对时间移至悬浮提示，顶部周期胶囊已移除）
-  const footerColor = loading ? mutedColor : !info ? dangerColor : showStale ? warnColor : successColor
-  const footerLabel = loading
-    ? '查询中'
-    : !info
-      ? '暂不可用'
-      : '1 小时更新'
-  const lastUpdatedText = info
-    ? `最近更新：${formatRelativeTime(info.updated_at, nowMs)}`
-    : '尚未更新'
-  const footerTitle = `${lastUpdatedText}${message ? ` · ${message}` : ''}`
   const messageColor = info ? warnColor : dangerColor
 
+  const relative = info ? formatRelativeTime(info.updated_at, nowMs) : ''
+  const footerDotColor = loading ? mutedColor : !info ? dangerColor : showStale ? warnColor : successColor
+  const footerText = loading
+    ? '查询中'
+    : !info
+      ? '尚未更新'
+      : showStale
+        ? `旧缓存 · ${relative}`
+        : `${relative}更新`
+  const footerTitle = message || (info ? `最近更新：${relative}` : '尚未成功获取公网出口信息')
+  const ipText = loading ? '查询中…' : (info?.ipv4 || '未知')
   const regionText = loading
     ? '—'
     : !info
@@ -176,9 +134,18 @@ export function PublicIpCard() {
       : (info.province && info.city && info.province !== info.city
         ? `${info.province} · ${info.city}`
         : (info.region || info.city || info.province || '未知'))
+  const carrierText = loading ? '—' : carrier
 
   return (
-    <Card sx={{ height: '100%', minHeight: 0 }}>
+    <Card
+      sx={{
+        height: '100%',
+        minHeight: 0,
+        overflow: 'hidden',
+        border: '1px solid',
+        borderColor: isDark ? 'rgba(96,165,250,0.24)' : '#D8E6FF',
+      }}
+    >
       <CardContent
         sx={{
           height: '100%',
@@ -186,44 +153,136 @@ export function PublicIpCard() {
           boxSizing: 'border-box',
           display: 'flex',
           flexDirection: 'column',
-          p: '13px 16px !important',
+          p: '12px 14px !important',
         }}
       >
-        <TileHeader
-          icon={<Public />}
-          title="公网出口"
-          marginBottom={0}
-        />
-
-        <Box sx={{ mt: 0.75, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-          <InfoRow label="IPv4">
-            <Typography component="span" noWrap sx={valueSx}>
-              {info?.ipv4 || (loading ? '查询中…' : '未知')}
+        {/* 顶部：蓝色图标 + IP信息 + 右侧方形刷新按钮 */}
+        <Box
+          display="flex"
+          alignItems="center"
+          justifyContent="space-between"
+          gap="8px"
+          sx={{ minWidth: 0, flex: '0 0 auto' }}
+        >
+          <Box display="inline-flex" alignItems="center" gap="8px" sx={{ minWidth: 0 }}>
+            <Box
+              component="span"
+              sx={{
+                width: 30,
+                height: 30,
+                borderRadius: '9px',
+                bgcolor: isDark ? 'rgba(59,130,246,0.16)' : '#EFF6FF',
+                color: isDark ? '#60A5FA' : '#3B82F6',
+                display: 'inline-grid',
+                placeItems: 'center',
+                flex: '0 0 auto',
+              }}
+            >
+              <Public sx={{ fontSize: 17 }} />
+            </Box>
+            <Typography
+              component="div"
+              sx={{
+                fontSize: '0.9rem',
+                fontWeight: 650,
+                letterSpacing: '-0.01em',
+                color: primaryColor,
+                lineHeight: 1.2,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              IP信息
             </Typography>
-          </InfoRow>
-          <InfoRow label="地区">
-            <Typography component="span" noWrap sx={valueSx}>
+          </Box>
+          <IconButton
+            size="small"
+            aria-label="手动刷新公网出口信息"
+            onClick={() => void handleRefresh()}
+            disabled={loading || refreshing}
+            sx={{
+              width: 28,
+              height: 28,
+              p: 0,
+              borderRadius: '9px',
+              border: '1px solid',
+              borderColor: dividerColor,
+              color: 'text.secondary',
+              flex: '0 0 auto',
+              '&:hover': { bgcolor: 'action.hover' },
+              '&.Mui-disabled': { color: 'text.disabled' },
+            }}
+          >
+            {refreshing
+              ? <CircularProgress size={14} thickness={5} sx={{ color: 'primary.main' }} />
+              : <Refresh sx={{ fontSize: 17 }} />}
+          </IconButton>
+        </Box>
+
+        {/* IPv4 大号数值 + 地区与运营商标签 */}
+        <Box sx={{ mt: '5px', minWidth: 0, flex: '0 0 auto' }}>
+          <Typography component="div" sx={{ fontSize: '0.62rem', color: 'text.secondary', lineHeight: 1.1 }}>
+            IPv4
+          </Typography>
+          <Typography
+            component="div"
+            noWrap
+            title={info?.ipv4 || undefined}
+            sx={{
+              mt: '2px',
+              fontFamily: '"Geist Mono", "Cascadia Mono", Consolas, monospace',
+              fontSize: '1.42rem',
+              fontWeight: 700,
+              letterSpacing: '-0.03em',
+              color: info?.ipv4 ? primaryColor : mutedColor,
+              lineHeight: 1.12,
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
+            {ipText}
+          </Typography>
+          <Box display="flex" alignItems="center" gap="6px" sx={{ mt: '5px', minWidth: 0 }}>
+            <Typography
+              component="span"
+              noWrap
+              sx={{ fontSize: '0.82rem', fontWeight: 550, color: 'text.primary', lineHeight: 1.1, minWidth: 0 }}
+            >
               {regionText}
             </Typography>
-          </InfoRow>
-          <InfoRow label="运营商" divider={false}>
-            <SoftPill
-              color={carrierColor}
-              filled={false}
-              height={20}
-              fontSize="0.66rem"
-              sx={{ borderColor: carrierColor, color: carrierColor }}
+            <Box
+              component="span"
+              sx={{ width: 3, height: 3, borderRadius: '50%', bgcolor: 'text.disabled', flex: '0 0 auto' }}
+            />
+            <Box
+              component="span"
+              sx={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                height: 22,
+                px: '8px',
+                borderRadius: '7px',
+                bgcolor: alpha(carrierColor, isDark ? 0.18 : 0.12),
+                color: carrierColor,
+                fontSize: '0.72rem',
+                fontWeight: 650,
+                lineHeight: 1,
+                whiteSpace: 'nowrap',
+                flex: '0 0 auto',
+              }}
             >
-              {carrier}
-            </SoftPill>
-          </InfoRow>
-
+              <Box
+                component="span"
+                sx={{ width: 5, height: 5, borderRadius: '50%', bgcolor: 'currentColor', flex: '0 0 auto' }}
+              />
+              {carrierText}
+            </Box>
+          </Box>
           {message && (
             <Tooltip title={message}>
               <Typography
                 component="div"
                 noWrap
-                sx={{ mt: '2px', fontSize: '0.56rem', lineHeight: 1.2, color: messageColor, minWidth: 0 }}
+                sx={{ mt: '3px', fontSize: '0.56rem', lineHeight: 1.15, color: messageColor, minWidth: 0 }}
               >
                 {message}
               </Typography>
@@ -231,41 +290,40 @@ export function PublicIpCard() {
           )}
         </Box>
 
+        {/* 底部虚线分隔：更新时间 + 自动更新周期 */}
         <Box
-          display="flex"
-          alignItems="center"
-          justifyContent="space-between"
-          gap={1}
-          sx={{ mt: 'auto', pt: '6px', minWidth: 0 }}
+          sx={{
+            mt: 'auto',
+            pt: '5px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '4px',
+            minWidth: 0,
+            borderTop: '1px dashed',
+            borderColor: dividerColor,
+          }}
         >
-          <SoftPill color={footerColor} dot height={22} fontSize="0.64rem" title={footerTitle}>
-            {footerLabel}
-          </SoftPill>
-          <Button
-            size="small"
-            variant="text"
-            color="primary"
-            onClick={() => void handleRefresh()}
-            disabled={loading || refreshing}
-            aria-label="手动刷新公网出口信息"
-            sx={{
-              minWidth: 0,
-              height: 24,
-              px: '6px',
-              py: 0,
-              gap: '4px',
-              fontSize: '0.68rem',
-              fontWeight: 600,
-              lineHeight: 1,
-              color: 'primary.main',
-              '&:hover': { bgcolor: 'action.hover' },
-            }}
+          <Box display="inline-flex" alignItems="center" gap="4px" title={footerTitle} sx={{ minWidth: 0 }}>
+            <Box
+              component="span"
+              sx={{ width: 5, height: 5, borderRadius: '50%', bgcolor: footerDotColor, flex: '0 0 auto' }}
+            />
+            <Typography
+              component="span"
+              noWrap
+              sx={{ fontSize: '0.6rem', color: 'text.secondary', lineHeight: 1, minWidth: 0 }}
+            >
+              {footerText}
+            </Typography>
+          </Box>
+          <Typography
+            component="span"
+            noWrap
+            sx={{ fontSize: '0.58rem', color: 'text.secondary', lineHeight: 1, flex: '0 0 auto', whiteSpace: 'nowrap' }}
           >
-            {refreshing
-              ? <CircularProgress size={12} thickness={5} sx={{ color: 'primary.main' }} />
-              : <Refresh sx={{ fontSize: 14 }} />}
-            {refreshing ? '刷新中' : '刷新'}
-          </Button>
+            每1小时自动更新
+          </Typography>
         </Box>
       </CardContent>
     </Card>

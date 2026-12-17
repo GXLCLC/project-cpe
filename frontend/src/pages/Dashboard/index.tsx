@@ -47,7 +47,6 @@ export default function Dashboard() {
       <StatusOverview
         networkInfo={data.networkInfo}
         cellsInfo={data.cellsInfo}
-        simInfo={data.simInfo}
       />
     ),
     quick: (

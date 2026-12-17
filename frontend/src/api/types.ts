@@ -336,7 +336,7 @@ export interface PublicIpInfo {
   updated_at: string // 最近一次成功查询时间（RFC 3339 UTC）
   stale: boolean // 是否旧缓存
   error?: string // 旧缓存对应的错误原因
-  source: string // 数据来源：ip9 / ip-api
+  source: string // 数据来源：ip9（ip9.com.cn）
 }
 
 // 射频模式请求
