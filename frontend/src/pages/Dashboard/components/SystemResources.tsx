@@ -1,6 +1,7 @@
-import { Box, Card, CardContent, Tooltip, Typography, useTheme } from '@mui/material'
+import { Box, Card, CardContent, Typography, useTheme } from '@mui/material'
+import { alpha } from '@mui/material/styles'
 import { useEffect, useState } from 'react'
-import { Info, Memory as MemoryIcon, Thermostat, Usb } from '@mui/icons-material'
+import { Memory as MemoryIcon, SimCard, Thermostat } from '@mui/icons-material'
 import { formatBytes } from '../utils'
 import {
   BentoProgress,
@@ -15,10 +16,11 @@ import {
   useThresholdColor,
   type ThresholdState,
 } from './bento'
-import type { DiskInfo, SystemStatsResponse } from '@/api/types'
+import type { DiskInfo, SimInfo, SystemStatsResponse } from '@/api/types'
 
 interface SystemResourcesProps {
   systemStats: SystemStatsResponse | null
+  simInfo?: SimInfo | null
 }
 
 const clampProgress = (value: number) => (
@@ -35,6 +37,55 @@ const formatUtc8Time = (date: Date) => {
 const formatLoad = (value?: number) => (
   typeof value === 'number' && Number.isFinite(value) ? value.toFixed(2) : '-'
 )
+
+const maskTail = (value: string, head = 4, tail = 4) => {
+  if (!value) return 'N/A'
+  if (value.length <= head + tail) return value
+  return `${value.slice(0, head)} **** ${value.slice(-tail)}`
+}
+
+const maskPhone = (value: string) => {
+  const digits = value.replace(/\s+/g, '')
+  if (!digits) return 'N/A'
+  if (digits.length >= 11) {
+    return `${digits.slice(0, 3)} **** ${digits.slice(-4)}`
+  }
+  if (digits.length >= 7) {
+    return `${digits.slice(0, 3)} **** ${digits.slice(-2)}`
+  }
+  return value
+}
+
+function SimMiniField({ label, value }: { label: string; value: string }) {
+  return (
+    <Box
+      component="span"
+      sx={{
+        display: 'inline-flex',
+        alignItems: 'baseline',
+        gap: '4px',
+        whiteSpace: 'nowrap',
+        lineHeight: 1.15,
+        minWidth: 0,
+      }}
+    >
+      <Box component="em" sx={{ fontStyle: 'normal', fontSize: '0.55rem', color: 'text.secondary' }}>
+        {label}
+      </Box>
+      <Box
+        component="b"
+        sx={{
+          fontSize: '0.64rem',
+          fontWeight: 600,
+          color: 'text.primary',
+          fontVariantNumeric: 'tabular-nums',
+        }}
+      >
+        {value}
+      </Box>
+    </Box>
+  )
+}
 
 function ResourceHead({
   label,
@@ -104,7 +155,7 @@ function DiskRow({ disk }: { disk: DiskInfo }) {
         alignItems="center"
         justifyContent="space-between"
         gap="6px"
-        sx={{ mb: '3px', minWidth: 0 }}
+        sx={{ mb: '2px', minWidth: 0 }}
       >
         <Typography
           component="span"
@@ -147,8 +198,9 @@ function DiskRow({ disk }: { disk: DiskInfo }) {
   )
 }
 
-export function SystemResources({ systemStats }: SystemResourcesProps) {
+export function SystemResources({ systemStats, simInfo }: SystemResourcesProps) {
   const theme = useTheme()
+  const isDark = theme.palette.mode === 'dark'
   const [now, setNow] = useState(() => new Date())
 
   useEffect(() => {
@@ -178,7 +230,10 @@ export function SystemResources({ systemStats }: SystemResourcesProps) {
 
   const cpuLoad = systemStats?.cpu_load
   const uptime = systemStats?.uptime?.uptime_formatted || '-'
-  const usbMode = systemStats?.usb_mode
+  const simPresent = Boolean(simInfo?.present)
+  const phoneText = maskPhone(simInfo?.phone_numbers?.[0] || '')
+  const iccidText = maskTail(simInfo?.iccid || '', 4, 4)
+  const mccMncText = `${simInfo?.mcc || '-'} / ${simInfo?.mnc || '-'}`
 
   return (
     <Card sx={{ height: '100%', minHeight: 0 }}>
@@ -204,7 +259,7 @@ export function SystemResources({ systemStats }: SystemResourcesProps) {
           alignItems="center"
           justifyContent="space-between"
           gap={1}
-          sx={{ mb: 0.75, color: 'text.secondary', fontSize: '0.6rem', lineHeight: 1.25 }}
+          sx={{ mb: 0.5, color: 'text.secondary', fontSize: '0.6rem', lineHeight: 1.25 }}
         >
           <Typography component="span" noWrap sx={{ fontSize: 'inherit', fontVariantNumeric: 'tabular-nums' }}>
             本地时间 {formatUtc8Time(now)}
@@ -220,7 +275,7 @@ export function SystemResources({ systemStats }: SystemResourcesProps) {
             minHeight: 0,
             display: 'flex',
             flexDirection: 'column',
-            gap: '7px',
+            gap: '5px',
             overflow: 'hidden',
           }}
         >
@@ -242,7 +297,7 @@ export function SystemResources({ systemStats }: SystemResourcesProps) {
                 component="div"
                 noWrap
                 sx={{
-                  mt: '3px',
+                  mt: '2px',
                   fontSize: '0.6rem',
                   lineHeight: 1.25,
                   color: 'text.secondary',
@@ -256,7 +311,7 @@ export function SystemResources({ systemStats }: SystemResourcesProps) {
 
           {visibleDisks.length > 0 && (
             <Box>
-              <Box display="flex" alignItems="center" justifyContent="space-between" sx={{ mb: '4px' }}>
+              <Box display="flex" alignItems="center" justifyContent="space-between" sx={{ mb: '3px' }}>
                 <Typography component="span" sx={{ fontSize: '0.68rem', fontWeight: 600, color: 'text.primary', lineHeight: 1.2 }}>
                   磁盘
                 </Typography>
@@ -266,7 +321,7 @@ export function SystemResources({ systemStats }: SystemResourcesProps) {
                   </Typography>
                 )}
               </Box>
-              <Box display="flex" flexDirection="column" gap="5px">
+              <Box display="flex" flexDirection="column" gap="3px">
                 {visibleDisks.map((disk) => (
                   <DiskRow key={`${disk.mount_point}-${disk.fs_type}`} disk={disk} />
                 ))}
@@ -275,38 +330,75 @@ export function SystemResources({ systemStats }: SystemResourcesProps) {
           )}
         </Box>
 
-        <Box
-          display="flex"
-          alignItems="center"
-          gap="6px"
-          sx={{ mt: 'auto', pt: 0.75, flexWrap: 'wrap', flex: '0 0 auto' }}
-        >
-          <MetaChip>
-            <Thermostat sx={{ fontSize: 12, color: tempState === 'ok' ? 'text.secondary' : tempColor }} />
-            温度
+        <Box sx={{ mt: 'auto', pt: 0.75, flex: '0 0 auto', minWidth: 0 }}>
+          {/* 第一行：SIM 卡信息标题与插入状态 + 右侧温度胶囊 */}
+          <Box display="flex" alignItems="center" gap="5px" sx={{ minWidth: 0 }}>
+            <SimCard sx={{ fontSize: 12, color: 'text.secondary', flex: '0 0 auto' }} />
+            <Typography
+              component="span"
+              sx={{ fontSize: '0.58rem', fontWeight: 600, color: 'text.secondary', lineHeight: 1, whiteSpace: 'nowrap' }}
+            >
+              SIM 卡信息
+            </Typography>
             <Box
               component="span"
               sx={{
-                fontWeight: 550,
-                color: mainTemp === null || tempState === 'ok' ? 'text.primary' : tempColor,
-                fontVariantNumeric: 'tabular-nums',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                height: 17,
+                px: '6px',
+                borderRadius: '999px',
+                border: '1px solid',
+                borderColor: simPresent ? alpha('#16A34A', 0.34) : alpha('#DC2626', 0.3),
+                bgcolor: simPresent
+                  ? alpha(isDark ? '#4ADE80' : '#16A34A', 0.08)
+                  : alpha('#DC2626', 0.08),
+                color: simPresent ? (isDark ? '#4ADE80' : '#16A34A') : (isDark ? '#F87171' : '#DC2626'),
+                fontSize: '0.52rem',
+                fontWeight: 600,
+                lineHeight: 1,
+                whiteSpace: 'nowrap',
+                flex: '0 0 auto',
               }}
             >
-              {mainTemp !== null ? `${mainTemp.toFixed(0)}°C` : '-'}
+              <Box
+                component="span"
+                sx={{ width: 4, height: 4, borderRadius: '50%', bgcolor: 'currentColor', flex: '0 0 auto' }}
+              />
+              {simPresent ? '已插入' : '未插入'}
             </Box>
-          </MetaChip>
-          <MetaChip>
-            <Usb sx={{ fontSize: 12 }} />
-            USB
-            <Box component="span" sx={{ fontWeight: 550, color: 'text.primary' }}>
-              {usbMode?.current_mode_name || 'N/A'}
+            <Box sx={{ ml: 'auto', flex: '0 0 auto' }}>
+              <MetaChip>
+                <Thermostat sx={{ fontSize: 12, color: tempState === 'ok' ? 'text.secondary' : tempColor }} />
+                温度
+                <Box
+                  component="span"
+                  sx={{
+                    fontWeight: 550,
+                    color: mainTemp === null || tempState === 'ok' ? 'text.primary' : tempColor,
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {mainTemp !== null ? `${mainTemp.toFixed(0)}°C` : '-'}
+                </Box>
+              </MetaChip>
             </Box>
-            {usbMode?.needs_reboot && (
-              <Tooltip title="需要重启生效">
-                <Info sx={{ fontSize: 12, color: theme.palette.warning.main }} />
-              </Tooltip>
-            )}
-          </MetaChip>
+          </Box>
+
+          {/* SIM 卡信息内容（原位于联通 Hero，USB 胶囊已移除） */}
+          <Box
+            display="flex"
+            alignItems="center"
+            gap="10px"
+            sx={{ mt: '3px', minWidth: 0, flexWrap: 'wrap', rowGap: '2px' }}
+          >
+            <SimMiniField label="手机号码" value={phoneText} />
+            <SimMiniField label="MCC / MNC" value={mccMncText} />
+          </Box>
+          <Box sx={{ mt: '2px', minWidth: 0 }}>
+            <SimMiniField label="ICCID" value={iccidText} />
+          </Box>
         </Box>
       </CardContent>
     </Card>

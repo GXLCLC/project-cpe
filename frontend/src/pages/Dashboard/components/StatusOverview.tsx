@@ -1,7 +1,7 @@
 import { Box, Card, CardContent, Typography, useTheme } from '@mui/material'
-import { SimCard } from '@mui/icons-material'
 import { alpha } from '@mui/material/styles'
 import { formatCarrierName, getCarrierLogo } from '@/utils/carriers'
+import { PublicIpCard } from './PublicIpCard'
 import type {
   CellsResponse,
   NetworkInfo,
@@ -39,55 +39,6 @@ const parseRsrpDbm = (raw: string | number | undefined): number | null => {
   if (!Number.isFinite(value)) return null
   // 后端返回原始值 ×100（如 -7117 表示 -71.17 dBm）
   return value / 100
-}
-
-const maskTail = (value: string, head = 4, tail = 4) => {
-  if (!value) return 'N/A'
-  if (value.length <= head + tail) return value
-  return `${value.slice(0, head)} **** ${value.slice(-tail)}`
-}
-
-const maskPhone = (value: string) => {
-  const digits = value.replace(/\s+/g, '')
-  if (!digits) return 'N/A'
-  if (digits.length >= 11) {
-    return `${digits.slice(0, 3)} **** ${digits.slice(-4)}`
-  }
-  if (digits.length >= 7) {
-    return `${digits.slice(0, 3)} **** ${digits.slice(-2)}`
-  }
-  return value
-}
-
-function SimMiniField({ label, value }: { label: string; value: string }) {
-  return (
-    <Box
-      component="span"
-      sx={{
-        display: 'inline-flex',
-        alignItems: 'baseline',
-        gap: '5px',
-        whiteSpace: 'nowrap',
-        lineHeight: 1.15,
-        minWidth: 0,
-      }}
-    >
-      <Box component="em" sx={{ fontStyle: 'normal', fontSize: '0.58rem', color: 'text.secondary' }}>
-        {label}
-      </Box>
-      <Box
-        component="b"
-        sx={{
-          fontSize: '0.68rem',
-          fontWeight: 600,
-          color: 'text.primary',
-          fontVariantNumeric: 'tabular-nums',
-        }}
-      >
-        {value}
-      </Box>
-    </Box>
-  )
 }
 
 export function StatusOverview({
@@ -135,16 +86,9 @@ export function StatusOverview({
   const litBars = rsrpQuality?.bars ?? Math.max(1, Math.min(5, Math.round(strength / 20)))
   const rsrpDbmText = rsrpDbm !== null ? `${rsrpDbm.toFixed(0)} dBm` : '-'
 
-  const phoneRaw = simInfo?.phone_numbers?.[0] || ''
-  const phoneText = maskPhone(phoneRaw)
-  const iccidText = maskTail(simInfo?.iccid || '', 4, 4)
-  const mccMncText = `${mcc || '-'} / ${mnc || '-'}`
-  const simPresent = Boolean(simInfo?.present)
-
   // 彩色胶囊强调色（浅/深主题）
   const techAccent = (theme.palette.primary as { main: string }).main
   const bandAccent = isDark ? '#A78BFA' : '#7C3AED'
-  const panelBg = isDark ? 'rgba(255,255,255,0.025)' : '#FAFAFA'
 
   return (
     <Card sx={{ height: '100%', minHeight: 0 }}>
@@ -289,74 +233,8 @@ export function StatusOverview({
           </Box>
         </Box>
 
-        {/* SIM 卡信息：并入 Hero 中部（不含首选语言） */}
-        <Box
-          sx={{
-            border: '1px solid',
-            borderColor: dividerColor,
-            borderRadius: '10px',
-            bgcolor: panelBg,
-            p: '8px 11px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '6px',
-            minWidth: 0,
-          }}
-        >
-          <Box display="flex" alignItems="center" gap="5px" sx={{ minWidth: 0 }}>
-            <SimCard sx={{ fontSize: 13, color: mutedColor }} />
-            <Typography
-              component="span"
-              sx={{ fontSize: '0.6rem', fontWeight: 600, color: mutedColor, lineHeight: 1 }}
-            >
-              SIM 卡信息
-            </Typography>
-            <Box
-              component="span"
-              sx={{
-                ml: 'auto',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '4px',
-                height: 18,
-                px: '7px',
-                borderRadius: '999px',
-                border: '1px solid',
-                borderColor: simPresent ? alpha('#16A34A', 0.34) : alpha('#DC2626', 0.3),
-                bgcolor: simPresent
-                  ? alpha(isDark ? '#4ADE80' : '#16A34A', 0.08)
-                  : alpha('#DC2626', 0.08),
-                color: simPresent ? (isDark ? '#4ADE80' : '#16A34A') : (isDark ? '#F87171' : '#DC2626'),
-                fontSize: '0.55rem',
-                fontWeight: 600,
-                lineHeight: 1,
-                whiteSpace: 'nowrap',
-              }}
-            >
-              <Box
-                component="span"
-                sx={{
-                  width: 5,
-                  height: 5,
-                  borderRadius: '50%',
-                  bgcolor: 'currentColor',
-                  flex: '0 0 auto',
-                }}
-              />
-              {simPresent ? '已插入' : '未插入'}
-            </Box>
-          </Box>
-          <Box
-            display="flex"
-            alignItems="center"
-            gap="14px"
-            sx={{ minWidth: 0, flexWrap: 'wrap' }}
-          >
-            <SimMiniField label="手机号码" value={phoneText} />
-            <SimMiniField label="ICCID" value={iccidText} />
-            <SimMiniField label="MCC / MNC" value={mccMncText} />
-          </Box>
-        </Box>
+        {/* 公网出口信息：占用原 SIM 卡信息位置（SIM 信息已移至系统资源底部） */}
+        <PublicIpCard />
       </CardContent>
     </Card>
   )

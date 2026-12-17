@@ -67,7 +67,7 @@ export default function Dashboard() {
         latencyHistory={data.latencyHistory}
       />
     ),
-    resources: <SystemResources systemStats={data.systemStats} />,
+    resources: <SystemResources systemStats={data.systemStats} simInfo={data.simInfo} />,
     speed: (
       <NetworkSpeed
         systemStats={data.systemStats}

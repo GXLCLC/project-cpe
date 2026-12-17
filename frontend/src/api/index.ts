@@ -32,6 +32,7 @@ import type {
   RadioModeRequest,
   RadioModeResponse,
   Force5gResult,
+  PublicIpInfo,
   BandLockStatus,
   BandLockRequest,
   CellLockStatusResponse,
@@ -255,6 +256,19 @@ class UDX710API {
   // 强制重新注册 5G SA（修复 4G→5G 切换后无法回 5G / 5G 受限）
   async force5gRegistration() {
     return request<ApiResponse<Force5gResult>>('/network/force-5g', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    })
+  }
+
+  // 获取公网出口信息（只读后端缓存，不触发第三方查询）
+  async getPublicIp() {
+    return request<ApiResponse<PublicIpInfo>>('/public-ip')
+  }
+
+  // 手动刷新公网出口信息（后端与定时刷新共用异步锁）
+  async refreshPublicIp() {
+    return request<ApiResponse<PublicIpInfo>>('/public-ip/refresh', {
       method: 'POST',
       body: JSON.stringify({}),
     })

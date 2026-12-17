@@ -659,6 +659,30 @@ pub struct Force5gResponse {
     pub message: String,
 }
 
+/// 公网出口信息（仅返回 IPv4 / 地级市区域 / 归一化运营商）
+#[derive(Debug, Serialize, Default, Clone)]
+pub struct PublicIpInfo {
+    /// 公网出口 IPv4
+    pub ipv4: String,
+    /// 省级行政区（如 "广西"）
+    pub province: String,
+    /// 地级市（如 "玉林"）
+    pub city: String,
+    /// 展示用区域（省级 + 地级市，如 "广西玉林"）
+    pub region: String,
+    /// 归一化运营商：移动 / 联通 / 电信 / 广电 / 未知
+    pub carrier: String,
+    /// 最近一次成功查询时间（RFC 3339 UTC）
+    pub updated_at: String,
+    /// 是否为旧缓存（最近一次刷新失败，或缓存超过 2 小时）
+    pub stale: bool,
+    /// 旧缓存对应的错误原因（无错误时省略）
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    /// 数据来源标识：ip9 / ip-api
+    pub source: String,
+}
+
 /// 频段锁定状态（4G/5G 统一结构）
 #[derive(Debug, Serialize, Default)]
 pub struct BandLockStatus {

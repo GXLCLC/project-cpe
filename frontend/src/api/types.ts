@@ -323,6 +323,22 @@ export interface Force5gResult {
   message: string // 提示信息
 }
 
+// 公网出口运营商（后端归一化）
+export type PublicIpCarrier = '移动' | '联通' | '电信' | '广电' | '未知'
+
+// 公网出口信息（后端缓存，不直接请求第三方 IP 接口）
+export interface PublicIpInfo {
+  ipv4: string // 公网出口 IPv4
+  province: string // 省级行政区
+  city: string // 地级市
+  region: string // 展示用区域（省级 + 地级市）
+  carrier: PublicIpCarrier // 归一化运营商
+  updated_at: string // 最近一次成功查询时间（RFC 3339 UTC）
+  stale: boolean // 是否旧缓存
+  error?: string // 旧缓存对应的错误原因
+  source: string // 数据来源：ip9 / ip-api
+}
+
 // 射频模式请求
 export interface RadioModeRequest {
   mode: RadioMode // auto: 4G/5G 自动, lte: 仅 4G, nr: 仅 5G

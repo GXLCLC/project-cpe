@@ -43,6 +43,7 @@ mod handlers;
 mod iptables;
 mod models;
 mod ota;
+mod public_ip;
 mod serial;
 mod sms_listener;
 mod state;
@@ -233,6 +234,9 @@ async fn main() -> Result<()> {
         webhook_sender,
     );
 
+    // 启动公网出口 IP 查询服务（启动延迟后首次查询，之后每小时刷新）
+    public_ip::init_and_spawn();
+
     // Build routes - 使用统一的 AppState
     let app = Router::new()
         // ========== AT 指令接口 ==========
@@ -294,6 +298,9 @@ async fn main() -> Result<()> {
         // ========== USB 模式接口 ==========
         .route("/api/usb-mode", get(get_usb_mode).post(set_usb_mode).options(options_handler))
         .route("/api/usb-advance", post(set_usb_mode_advanced).options(options_handler))
+        // ========== 公网出口信息接口 ==========
+        .route("/api/public-ip", get(get_public_ip_handler).options(options_handler))
+        .route("/api/public-ip/refresh", post(refresh_public_ip_handler).options(options_handler))
         // ========== 系统接口 ==========
         .route("/api/stats", get(get_system_stats).options(options_handler))
         .route("/api/stats/cpu", get(get_cpu_info).options(options_handler))

@@ -34,6 +34,7 @@ use crate::{
     },
     iptables::flush_iptables,
     models::*,
+    public_ip::{self, RefreshOutcome},
     usb_switch,
     utils::{
         bands_to_bitmask, bitmask_to_bands, build_splband_lte_command, build_splband_nr_command,
@@ -1400,6 +1401,62 @@ pub async fn force_5g_handler(State(conn): State<Arc<Connection>>) -> impl IntoR
                 ))),
             )
         }
+    }
+}
+
+/// GET /api/public-ip - 获取公网出口信息（只读缓存，不触发第三方请求）
+///
+/// 有缓存时返回缓存数据（stale 标记旧缓存并附带 error）；
+/// 没有可用缓存时返回 status=error 与明确原因。
+pub async fn get_public_ip_handler() -> impl IntoResponse {
+    match public_ip::current_public_ip().await {
+        Ok(info) => (
+            StatusCode::OK,
+            Json(ApiResponse::success_with_message("Success", info)),
+        ),
+        Err(err) => (
+            StatusCode::OK,
+            Json(ApiResponse::<PublicIpInfo>::error(format!(
+                "公网出口信息暂不可用: {}",
+                err
+            ))),
+        ),
+    }
+}
+
+/// POST /api/public-ip/refresh - 手动刷新公网出口信息
+///
+/// 与后台每小时刷新共用异步锁；并发请求会复用同一次查询结果。
+/// 刷新失败时若有旧缓存则返回旧数据（stale=true + error），否则返回错误。
+pub async fn refresh_public_ip_handler() -> impl IntoResponse {
+    match public_ip::refresh_public_ip().await {
+        RefreshOutcome::Updated(info) => (
+            StatusCode::OK,
+            Json(ApiResponse::success_with_message(
+                "公网出口信息已更新",
+                info,
+            )),
+        ),
+        RefreshOutcome::Stale(info) => {
+            let reason = info
+                .error
+                .clone()
+                .unwrap_or_else(|| "未知错误".to_string());
+            (
+                StatusCode::OK,
+                Json(ApiResponse::success_with_message(
+                    format!("刷新失败，已保留上次结果: {}", reason),
+                    info,
+                )),
+            )
+        }
+        RefreshOutcome::Unavailable(err) => (
+            StatusCode::OK,
+            Json(ApiResponse::<PublicIpInfo>::error(format!(
+                "公网出口信息暂不可用: {}",
+                err
+            ))),
+        ),
     }
 }
 
