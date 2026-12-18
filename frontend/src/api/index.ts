@@ -33,6 +33,7 @@ import type {
   RadioModeResponse,
   Force5gResult,
   PublicIpInfo,
+  DhcpClientsResponse,
   BandLockStatus,
   BandLockRequest,
   CellLockStatusResponse,
@@ -272,6 +273,11 @@ class UDX710API {
       method: 'POST',
       body: JSON.stringify({}),
     })
+  }
+
+  // 获取 DHCP 客户端列表（后端合并租约文件与 ARP 邻居表）
+  async getDhcpClients() {
+    return request<ApiResponse<DhcpClientsResponse>>('/dhcp/clients')
   }
 
   // 获取频段锁定状态

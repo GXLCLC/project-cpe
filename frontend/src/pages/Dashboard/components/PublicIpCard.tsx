@@ -230,7 +230,7 @@ export function PublicIpCard() {
             sx={{
               mt: '2px',
               fontFamily: '"Geist Mono", "Cascadia Mono", Consolas, monospace',
-              fontSize: '1.42rem',
+              fontSize: '1.18rem',
               fontWeight: 700,
               letterSpacing: '-0.03em',
               color: info?.ipv4 ? primaryColor : mutedColor,

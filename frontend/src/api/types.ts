@@ -769,3 +769,20 @@ export interface OtaApplyRequest {
   restart_now: boolean
 }
 
+// DHCP 客户端信息
+export interface DhcpClient {
+  ip: string // 分配的 IPv4 地址
+  mac: string // MAC 地址（xx:xx:xx:xx:xx:xx）
+  hostname?: string // 主机名（租约文件提供）
+  interface?: string // 接入接口（如 usb0 / wlan0）
+  source: string // 来源：lease（DHCP 租约）或 arp（ARP 邻居表）
+  lease_expires_at?: string // 租约到期时间（RFC 3339 UTC）
+  lease_remaining_seconds?: number // 租约剩余秒数
+}
+
+// DHCP 客户端列表响应
+export interface DhcpClientsResponse {
+  clients: DhcpClient[] // 客户端列表（按 IPv4 升序）
+  total: number // 客户端总数
+  updated_at: string // 采集时间（RFC 3339 UTC）
+}
