@@ -559,15 +559,6 @@ pub async fn health_check() -> impl IntoResponse {
     )
 }
 
-/// GET /api/dhcp/clients - 获取 DHCP 客户端列表（租约文件 + ARP 邻居表）
-pub async fn get_dhcp_clients() -> impl IntoResponse {
-    let data = crate::dhcp::collect_dhcp_clients();
-    (
-        StatusCode::OK,
-        Json(ApiResponse::success_with_message("Success", data)),
-    )
-}
-
 /// GET /api/sim - Get SIM card information
 ///
 /// # Response example

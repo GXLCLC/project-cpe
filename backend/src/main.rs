@@ -40,7 +40,6 @@ mod cell_guard;
 mod config;
 mod db;
 mod dbus;
-mod dhcp;
 mod handlers;
 mod iptables;
 mod models;
@@ -304,8 +303,6 @@ async fn main() -> Result<()> {
         // ========== USB 模式接口 ==========
         .route("/api/usb-mode", get(get_usb_mode).post(set_usb_mode).options(options_handler))
         .route("/api/usb-advance", post(set_usb_mode_advanced).options(options_handler))
-        // ========== DHCP 客户端接口 ==========
-        .route("/api/dhcp/clients", get(get_dhcp_clients).options(options_handler))
         // ========== 公网出口信息接口 ==========
         .route("/api/public-ip", get(get_public_ip_handler).options(options_handler))
         .route("/api/public-ip/refresh", post(refresh_public_ip_handler).options(options_handler))

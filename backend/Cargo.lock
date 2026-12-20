@@ -1947,7 +1947,7 @@ dependencies = [
 
 [[package]]
 name = "udx710"
-version = "3.5.9"
+version = "3.5.10"
 dependencies = [
  "anyhow",
  "axum",

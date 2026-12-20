@@ -683,40 +683,6 @@ pub struct PublicIpInfo {
     pub source: String,
 }
 
-/// DHCP 客户端信息
-#[derive(Debug, Serialize, Clone, Default)]
-pub struct DhcpClient {
-    /// 分配给客户端的 IPv4 地址
-    pub ip: String,
-    /// 客户端 MAC 地址（小写，xx:xx:xx:xx:xx:xx）
-    pub mac: String,
-    /// 主机名（仅 DHCP 租约提供时存在）
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub hostname: Option<String>,
-    /// 接入接口名（如 usb0 / wlan0）
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub interface: Option<String>,
-    /// 来源：lease（DHCP 租约文件）或 arp（ARP 邻居表）
-    pub source: String,
-    /// 租约到期时间（RFC 3339 UTC，仅租约文件提供时存在）
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub lease_expires_at: Option<String>,
-    /// 租约剩余秒数（仅租约文件提供时存在）
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub lease_remaining_seconds: Option<i64>,
-}
-
-/// DHCP 客户端列表响应
-#[derive(Debug, Serialize, Default)]
-pub struct DhcpClientsResponse {
-    /// 当前客户端列表（按 IPv4 升序）
-    pub clients: Vec<DhcpClient>,
-    /// 客户端总数
-    pub total: usize,
-    /// 本次采集时间（RFC 3339 UTC）
-    pub updated_at: String,
-}
-
 /// 频段锁定状态（4G/5G 统一结构）
 #[derive(Debug, Serialize, Default)]
 pub struct BandLockStatus {
