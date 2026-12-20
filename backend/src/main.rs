@@ -47,6 +47,7 @@ mod ota;
 mod public_ip;
 mod serial;
 mod sms_listener;
+mod traffic_stats;
 mod state;
 mod usb_switch;
 mod utils;
@@ -241,6 +242,9 @@ async fn main() -> Result<()> {
     // 启动小区锁守护（夜间自动解锁/重锁 + 掉线自愈）
     cell_guard::init_and_spawn(Arc::clone(&app_state.dbus_conn));
 
+    // 启动流量统计（每 5 秒采样 sipa_eth0，持久化到二进制同级 JSON）
+    traffic_stats::init_and_spawn();
+
     // Build routes - 使用统一的 AppState
     let app = Router::new()
         // ========== AT 指令接口 ==========
@@ -306,6 +310,10 @@ async fn main() -> Result<()> {
         // ========== 公网出口信息接口 ==========
         .route("/api/public-ip", get(get_public_ip_handler).options(options_handler))
         .route("/api/public-ip/refresh", post(refresh_public_ip_handler).options(options_handler))
+        // ========== 流量统计接口（sipa_eth0，持久化） ==========
+        .route("/api/traffic-stats", get(get_traffic_stats_handler).options(options_handler))
+        .route("/api/traffic-stats/quota", post(set_traffic_quota_handler).options(options_handler))
+        .route("/api/traffic-stats/clear", post(clear_traffic_stats_handler).options(options_handler))
         // ========== 系统接口 ==========
         .route("/api/stats", get(get_system_stats).options(options_handler))
         .route("/api/stats/cpu", get(get_cpu_info).options(options_handler))

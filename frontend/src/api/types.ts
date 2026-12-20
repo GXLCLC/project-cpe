@@ -823,3 +823,22 @@ export interface CellGuardStatusResponse {
   last_check_at: string | null
   events: CellGuardEvent[]
 }
+
+
+// ========== 流量统计（仅 sipa_eth0，后端持久化） ==========
+
+export interface TrafficStatsInfo {
+  interface: string // 统计接口名（固定 sipa_eth0）
+  quota_bytes: number // 用户设定的流量额度（字节）
+  used_bytes: number // 已用总流量（rx + tx，字节）
+  rx_bytes: number // 已用下行流量（字节）
+  tx_bytes: number // 已用上行流量（字节）
+  used_percent: number // 已用占比（0–100，超额度封顶 100）
+  remaining_bytes: number // 剩余额度（字节）
+  remaining_percent: number // 剩余占比（0–100）
+  over_quota: boolean // 是否超出额度
+  over_bytes: number // 超出额度的字节数
+  updated_at: string // 最近更新时间（RFC 3339 UTC）
+  started_at: string // 本轮统计起始时间（RFC 3339 UTC）
+  sampling_interval_secs: number // 后台采样间隔（秒）
+}

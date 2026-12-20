@@ -10,6 +10,7 @@ export type DashboardStaticCardId =
   | 'sms'
   | 'resources'
   | 'speed'
+  | 'traffic'
   | 'publicIp'
 
 export type DashboardCustomCardId = `custom-${string}`
@@ -54,8 +55,9 @@ interface DashboardLayoutContextType {
   resetLayout: () => void
 }
 
-const DASHBOARD_LAYOUT_STORAGE_KEY = 'udx710-dashboard-layout-v11'
+const DASHBOARD_LAYOUT_STORAGE_KEY = 'udx710-dashboard-layout-v12'
 const LEGACY_DASHBOARD_LAYOUT_STORAGE_KEYS = [
+  'udx710-dashboard-layout-v11',
   'udx710-dashboard-layout-v10',
   'udx710-dashboard-layout-v9',
   'udx710-dashboard-layout-v8',
@@ -72,19 +74,29 @@ export const DASHBOARD_GRID_MAX_ROWS = 20
 const TEXT_WIDGET_CONTENT_LIMIT = 120000
 const IMAGE_WIDGET_CONTENT_LIMIT = 8000000
 const SYSTEM_RESOURCES_DEFAULT_SIZE = { w: 3, h: 5 }
+const TRAFFIC_DEFAULT_SIZE = { w: 3, h: 5 }
 const CUSTOM_WIDGET_DEFAULT_SIZE = { w: 2, h: 2 }
 const CUSTOM_WIDGET_MIN_SIZE = { w: 1, h: 1 }
 
-// Bento 满铺布局（12 列，3.5.6 调整）
+// Bento 满铺布局（12 列，3.6.1 调整）
 // 顶部四卡：移动网络 4×2｜公网出口 3×2｜连接质量 3×2｜快捷控制 2×2
-// 短信快捷 12×2，随后：实时网速 9×5 + 系统资源 3×5（占 1/4 宽，置于右侧）
+// 短信快捷 12×2，随后底部三卡平行并排：实时网速 6×5｜流量统计 3×5｜系统资源 3×5
 export const DEFAULT_DASHBOARD_LAYOUT: DashboardLayoutItem[] = [
   { id: 'status', x: 0, y: 0, w: 4, h: 2, minW: 3, minH: 2 },
   { id: 'publicIp', x: 4, y: 0, w: 3, h: 2, minW: 2, minH: 2 },
   { id: 'connection', x: 7, y: 0, w: 3, h: 2, minW: 3, minH: 2 },
   { id: 'quick', x: 10, y: 0, w: 2, h: 2, minW: 2, minH: 2 },
   { id: 'sms', x: 0, y: 2, w: 12, h: 2, minW: 6, minH: 2 },
-  { id: 'speed', x: 0, y: 4, w: 9, h: 5, minW: 5, minH: 5 },
+  { id: 'speed', x: 0, y: 4, w: 6, h: 5, minW: 4, minH: 5 },
+  {
+    id: 'traffic',
+    x: 6,
+    y: 4,
+    w: TRAFFIC_DEFAULT_SIZE.w,
+    h: TRAFFIC_DEFAULT_SIZE.h,
+    minW: TRAFFIC_DEFAULT_SIZE.w,
+    minH: 4,
+  },
   {
     id: 'resources',
     x: 9,
@@ -97,116 +109,170 @@ export const DEFAULT_DASHBOARD_LAYOUT: DashboardLayoutItem[] = [
 ]
 
 // 历史默认布局坐标，用于自动迁移到当前默认布局
-const LEGACY_DEFAULT_LAYOUTS: Array<Record<string, { x: number; y: number; w: number; h: number }>> = [
-  // v1: 原始非对称布局
+// 默认模板整体替换为当前默认坐标；preserveNewCards=true 的模板只调整旧卡片坐标，
+// 新卡片（如流量统计）沿用当前默认位置补齐。
+interface LegacyDefaultLayout {
+  positions: Record<string, { x: number; y: number; w: number; h: number }>
+  preserveNewCards?: boolean
+}
+
+const LEGACY_DEFAULT_LAYOUTS: LegacyDefaultLayout[] = [
   {
-    status: { x: 0, y: 0, w: 12, h: 1 },
-    quick: { x: 0, y: 1, w: 3, h: 3 },
-    connection: { x: 3, y: 1, w: 3, h: 3 },
-    sim: { x: 6, y: 1, w: 3, h: 3 },
-    resources: { x: 9, y: 1, w: 3, h: 6 },
-    speed: { x: 0, y: 4, w: 8, h: 5 },
-    temperature: { x: 8, y: 7, w: 4, h: 3 },
+    positions: {
+      status: { x: 0, y: 0, w: 12, h: 1 },
+      quick: { x: 0, y: 1, w: 3, h: 3 },
+      connection: { x: 3, y: 1, w: 3, h: 3 },
+      sim: { x: 6, y: 1, w: 3, h: 3 },
+      resources: { x: 9, y: 1, w: 3, h: 6 },
+      speed: { x: 0, y: 4, w: 8, h: 5 },
+      temperature: { x: 8, y: 7, w: 4, h: 3 },
+    },
   },
-  // v3: 上一版对称布局（温度 9 宽 + 网速 12 宽）
+
   {
-    status: { x: 0, y: 0, w: 12, h: 1 },
-    quick: { x: 0, y: 1, w: 3, h: 3 },
-    connection: { x: 3, y: 1, w: 3, h: 3 },
-    sim: { x: 6, y: 1, w: 3, h: 3 },
-    resources: { x: 9, y: 1, w: 3, h: 6 },
-    temperature: { x: 0, y: 4, w: 9, h: 3 },
-    speed: { x: 0, y: 7, w: 12, h: 5 },
+    positions: {
+      status: { x: 0, y: 0, w: 12, h: 1 },
+      quick: { x: 0, y: 1, w: 3, h: 3 },
+      connection: { x: 3, y: 1, w: 3, h: 3 },
+      sim: { x: 6, y: 1, w: 3, h: 3 },
+      resources: { x: 9, y: 1, w: 3, h: 6 },
+      temperature: { x: 0, y: 4, w: 9, h: 3 },
+      speed: { x: 0, y: 7, w: 12, h: 5 },
+    },
   },
-  // v4: 3.3.5 布局（温度 12 宽 2 行高）
+
   {
-    status: { x: 0, y: 0, w: 12, h: 1 },
-    connection: { x: 0, y: 1, w: 3, h: 3 },
-    sim: { x: 3, y: 1, w: 3, h: 3 },
-    quick: { x: 6, y: 1, w: 3, h: 3 },
-    resources: { x: 9, y: 1, w: 3, h: 7 },
-    speed: { x: 0, y: 4, w: 9, h: 4 },
-    temperature: { x: 0, y: 8, w: 12, h: 2 },
+    positions: {
+      status: { x: 0, y: 0, w: 12, h: 1 },
+      connection: { x: 0, y: 1, w: 3, h: 3 },
+      sim: { x: 3, y: 1, w: 3, h: 3 },
+      quick: { x: 6, y: 1, w: 3, h: 3 },
+      resources: { x: 9, y: 1, w: 3, h: 7 },
+      speed: { x: 0, y: 4, w: 9, h: 4 },
+      temperature: { x: 0, y: 8, w: 12, h: 2 },
+    },
   },
-  // 设备上保存过的旧版布局（温度 12 宽 3 行高）
+
   {
-    status: { x: 0, y: 0, w: 12, h: 1 },
-    connection: { x: 0, y: 1, w: 3, h: 3 },
-    sim: { x: 3, y: 1, w: 3, h: 3 },
-    quick: { x: 6, y: 1, w: 3, h: 3 },
-    resources: { x: 9, y: 1, w: 3, h: 8 },
-    speed: { x: 0, y: 4, w: 9, h: 5 },
-    temperature: { x: 0, y: 9, w: 12, h: 3 },
+    positions: {
+      status: { x: 0, y: 0, w: 12, h: 1 },
+      connection: { x: 0, y: 1, w: 3, h: 3 },
+      sim: { x: 3, y: 1, w: 3, h: 3 },
+      quick: { x: 6, y: 1, w: 3, h: 3 },
+      resources: { x: 9, y: 1, w: 3, h: 8 },
+      speed: { x: 0, y: 4, w: 9, h: 5 },
+      temperature: { x: 0, y: 9, w: 12, h: 3 },
+    },
   },
-  // v5: 3.3.6–3.3.8 默认布局（状态栏 12 宽，快捷/连接/SIM 3 行高）
+
   {
-    status: { x: 0, y: 0, w: 12, h: 1 },
-    connection: { x: 0, y: 1, w: 3, h: 3 },
-    sim: { x: 3, y: 1, w: 3, h: 3 },
-    quick: { x: 6, y: 1, w: 3, h: 3 },
-    resources: { x: 9, y: 1, w: 3, h: 7 },
-    speed: { x: 0, y: 4, w: 9, h: 4 },
-    temperature: { x: 0, y: 8, w: 12, h: 1 },
+    positions: {
+      status: { x: 0, y: 0, w: 12, h: 1 },
+      connection: { x: 0, y: 1, w: 3, h: 3 },
+      sim: { x: 3, y: 1, w: 3, h: 3 },
+      quick: { x: 6, y: 1, w: 3, h: 3 },
+      resources: { x: 9, y: 1, w: 3, h: 7 },
+      speed: { x: 0, y: 4, w: 9, h: 4 },
+      temperature: { x: 0, y: 8, w: 12, h: 1 },
+    },
   },
-  // 设备上的手动保存变体（快捷 0 列 / 连接 3 列 / SIM 6 列，网速 5 行高，温度 y9）
+
   {
-    status: { x: 0, y: 0, w: 12, h: 1 },
-    quick: { x: 0, y: 1, w: 3, h: 3 },
-    connection: { x: 3, y: 1, w: 3, h: 3 },
-    sim: { x: 6, y: 1, w: 3, h: 3 },
-    resources: { x: 9, y: 1, w: 3, h: 7 },
-    speed: { x: 0, y: 4, w: 9, h: 5 },
-    temperature: { x: 0, y: 9, w: 12, h: 1 },
+    positions: {
+      status: { x: 0, y: 0, w: 12, h: 1 },
+      quick: { x: 0, y: 1, w: 3, h: 3 },
+      connection: { x: 3, y: 1, w: 3, h: 3 },
+      sim: { x: 6, y: 1, w: 3, h: 3 },
+      resources: { x: 9, y: 1, w: 3, h: 7 },
+      speed: { x: 0, y: 4, w: 9, h: 5 },
+      temperature: { x: 0, y: 9, w: 12, h: 1 },
+    },
   },
-  // v6（3.3.9–3.4.x 默认布局：状态 6×1，快捷/连接 3×2，SIM 3×3，资源 3×8，网速 9×5，温度 12×1）
+
   {
-    status: { x: 0, y: 0, w: 6, h: 1 },
-    quick: { x: 0, y: 1, w: 3, h: 2 },
-    connection: { x: 3, y: 1, w: 3, h: 2 },
-    sim: { x: 6, y: 0, w: 3, h: 3 },
-    resources: { x: 9, y: 0, w: 3, h: 8 },
-    speed: { x: 0, y: 3, w: 9, h: 5 },
-    temperature: { x: 0, y: 8, w: 12, h: 1 },
+    positions: {
+      status: { x: 0, y: 0, w: 6, h: 1 },
+      quick: { x: 0, y: 1, w: 3, h: 2 },
+      connection: { x: 3, y: 1, w: 3, h: 2 },
+      sim: { x: 6, y: 0, w: 3, h: 3 },
+      resources: { x: 9, y: 0, w: 3, h: 8 },
+      speed: { x: 0, y: 3, w: 9, h: 5 },
+      temperature: { x: 0, y: 8, w: 12, h: 1 },
+    },
   },
-  // v7 / 3.5.0-test 默认布局（状态 6×4，SIM 6×2，网速 8×5，资源 4×5，温度 y9）
+
   {
-    status: { x: 0, y: 0, w: 6, h: 4 },
-    quick: { x: 6, y: 0, w: 3, h: 2 },
-    connection: { x: 9, y: 0, w: 3, h: 2 },
-    sim: { x: 6, y: 2, w: 6, h: 2 },
-    resources: { x: 8, y: 4, w: 4, h: 5 },
-    speed: { x: 0, y: 4, w: 8, h: 5 },
-    temperature: { x: 0, y: 9, w: 12, h: 2 },
+    positions: {
+      status: { x: 0, y: 0, w: 6, h: 4 },
+      quick: { x: 6, y: 0, w: 3, h: 2 },
+      connection: { x: 9, y: 0, w: 3, h: 2 },
+      sim: { x: 6, y: 2, w: 6, h: 2 },
+      resources: { x: 8, y: 4, w: 4, h: 5 },
+      speed: { x: 0, y: 4, w: 8, h: 5 },
+      temperature: { x: 0, y: 9, w: 12, h: 2 },
+    },
   },
-  // v8 / 3.5.1-test 默认布局（Hero 6×3，快捷/连接 3×2，SIM 6×1，网速 8×5，资源 4×5，温度 y8）
+
   {
-    status: { x: 0, y: 0, w: 6, h: 3 },
-    quick: { x: 6, y: 0, w: 3, h: 2 },
-    connection: { x: 9, y: 0, w: 3, h: 2 },
-    sim: { x: 6, y: 2, w: 6, h: 1 },
-    resources: { x: 8, y: 3, w: 4, h: 5 },
-    speed: { x: 0, y: 3, w: 8, h: 5 },
-    temperature: { x: 0, y: 8, w: 12, h: 2 },
+    positions: {
+      status: { x: 0, y: 0, w: 6, h: 3 },
+      quick: { x: 6, y: 0, w: 3, h: 2 },
+      connection: { x: 9, y: 0, w: 3, h: 2 },
+      sim: { x: 6, y: 2, w: 6, h: 1 },
+      resources: { x: 8, y: 3, w: 4, h: 5 },
+      speed: { x: 0, y: 3, w: 8, h: 5 },
+      temperature: { x: 0, y: 8, w: 12, h: 2 },
+    },
   },
-  // v10 / 3.5.5 默认布局（移动网络 4×2，公网出口/连接 3×2，快捷 2×2，短信 12×2，网速 7×5，资源 5×5）
+
   {
-    status: { x: 0, y: 0, w: 4, h: 2 },
-    publicIp: { x: 4, y: 0, w: 3, h: 2 },
-    connection: { x: 7, y: 0, w: 3, h: 2 },
-    quick: { x: 10, y: 0, w: 2, h: 2 },
-    sms: { x: 0, y: 2, w: 12, h: 2 },
-    speed: { x: 0, y: 4, w: 7, h: 5 },
-    resources: { x: 7, y: 4, w: 5, h: 5 },
+    positions: {
+      status: { x: 0, y: 0, w: 4, h: 2 },
+      publicIp: { x: 4, y: 0, w: 3, h: 2 },
+      connection: { x: 7, y: 0, w: 3, h: 2 },
+      quick: { x: 10, y: 0, w: 2, h: 2 },
+      sms: { x: 0, y: 2, w: 12, h: 2 },
+      speed: { x: 0, y: 4, w: 7, h: 5 },
+      resources: { x: 7, y: 4, w: 5, h: 5 },
+    },
   },
-  // v9 / 3.5.2–3.5.4 默认布局（Hero 6×2，连接/快捷 3×2，网速 8×5，资源 4×5，短信 12×2，温度 12×2）
+
   {
-    status: { x: 0, y: 0, w: 6, h: 2 },
-    connection: { x: 6, y: 0, w: 3, h: 2 },
-    quick: { x: 9, y: 0, w: 3, h: 2 },
-    speed: { x: 0, y: 2, w: 8, h: 5 },
-    resources: { x: 8, y: 2, w: 4, h: 5 },
-    sms: { x: 0, y: 7, w: 12, h: 2 },
-    temperature: { x: 0, y: 9, w: 12, h: 2 },
+    positions: {
+      status: { x: 0, y: 0, w: 6, h: 2 },
+      connection: { x: 6, y: 0, w: 3, h: 2 },
+      quick: { x: 9, y: 0, w: 3, h: 2 },
+      speed: { x: 0, y: 2, w: 8, h: 5 },
+      resources: { x: 8, y: 2, w: 4, h: 5 },
+      sms: { x: 0, y: 7, w: 12, h: 2 },
+      temperature: { x: 0, y: 9, w: 12, h: 2 },
+    },
+  },
+
+  {
+    positions: {
+      status: { x: 0, y: 0, w: 4, h: 2 },
+      publicIp: { x: 4, y: 0, w: 3, h: 2 },
+      connection: { x: 7, y: 0, w: 3, h: 2 },
+      quick: { x: 10, y: 0, w: 2, h: 2 },
+      sms: { x: 0, y: 2, w: 12, h: 2 },
+      speed: { x: 0, y: 4, w: 9, h: 5 },
+      resources: { x: 9, y: 4, w: 3, h: 5 },
+    },
+  },
+
+  {
+    positions: {
+      status: { x: 0, y: 0, w: 4, h: 2 },
+      publicIp: { x: 4, y: 0, w: 2, h: 2 },
+      connection: { x: 6, y: 0, w: 3, h: 2 },
+      quick: { x: 0, y: 2, w: 2, h: 2 },
+      sms: { x: 2, y: 2, w: 7, h: 2 },
+      resources: { x: 9, y: 0, w: 3, h: 5 },
+      speed: { x: 0, y: 4, w: 9, h: 5 },
+    },
+
+    preserveNewCards: true,
   },
 ]
 
@@ -227,11 +293,11 @@ const matchesLayout = (
 )
 
 const migrateLegacyDefaultLayout = (layout: DashboardLayoutItem[]): DashboardLayoutItem[] => {
-  const isLegacyDefault = LEGACY_DEFAULT_LAYOUTS.some((positions) => matchesLayout(layout, positions))
+  const matched = LEGACY_DEFAULT_LAYOUTS.find((template) => matchesLayout(layout, template.positions))
 
-  if (!isLegacyDefault) return layout
+  if (!matched) return layout
 
-  return layout.map((item) => {
+  const nextLayout = layout.map((item) => {
     const nextDefault = DEFAULT_DASHBOARD_LAYOUT.find((defaultItem) => defaultItem.id === item.id)
     return nextDefault
       ? {
@@ -245,6 +311,13 @@ const migrateLegacyDefaultLayout = (layout: DashboardLayoutItem[]): DashboardLay
       }
       : item
   })
+
+  if (!matched.preserveNewCards) return nextLayout
+
+  // 保留型迁移：仅调整旧卡片坐标，新增卡片（如流量统计）沿用默认位置
+  const existingIds = new Set(nextLayout.map((item) => item.id))
+  const extraCards = DEFAULT_DASHBOARD_LAYOUT.filter((item) => !existingIds.has(item.id))
+  return [...nextLayout, ...extraCards.map((item) => ({ ...item }))]
 }
 
 const DashboardLayoutContext = createContext<DashboardLayoutContextType | undefined>(undefined)

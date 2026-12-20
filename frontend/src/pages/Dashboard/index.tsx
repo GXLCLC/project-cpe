@@ -23,6 +23,7 @@ import {
   QuickControls,
   SystemResources,
   NetworkSpeed,
+  TrafficStats,
   ConnectionStatus,
   PublicIpCard,
   CellInfo,
@@ -74,6 +75,7 @@ export default function Dashboard() {
         speedHistory={data.speedHistory}
       />
     ),
+    traffic: <TrafficStats />,
     sms: <SmsQuick />,
   }
 

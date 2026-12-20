@@ -33,6 +33,7 @@ import type {
   RadioModeResponse,
   Force5gResult,
   PublicIpInfo,
+  TrafficStatsInfo,
   BandLockStatus,
   BandLockRequest,
   CellLockStatusResponse,
@@ -271,6 +272,27 @@ class UDX710API {
   // 手动刷新公网出口信息（后端与定时刷新共用异步锁）
   async refreshPublicIp() {
     return request<ApiResponse<PublicIpInfo>>('/public-ip/refresh', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    })
+  }
+
+  // 获取 sipa_eth0 流量统计（已用/剩余/额度，后端持久化）
+  async getTrafficStats() {
+    return request<ApiResponse<TrafficStatsInfo>>('/traffic-stats')
+  }
+
+  // 手动设置流量额度（字节）
+  async setTrafficQuota(quotaBytes: number) {
+    return request<ApiResponse<TrafficStatsInfo>>('/traffic-stats/quota', {
+      method: 'POST',
+      body: JSON.stringify({ quota_bytes: quotaBytes }),
+    })
+  }
+
+  // 手动清空累计流量统计（保留额度设置）
+  async clearTrafficStats() {
+    return request<ApiResponse<TrafficStatsInfo>>('/traffic-stats/clear', {
       method: 'POST',
       body: JSON.stringify({}),
     })

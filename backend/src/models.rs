@@ -1328,3 +1328,41 @@ pub struct OtaApplyRequest {
     pub restart_now: bool,
 }
 
+
+/// 流量统计信息（仅统计 sipa_eth0 接口，数据持久化到二进制同级 JSON）
+#[derive(Debug, Serialize, Default, Clone)]
+pub struct TrafficStatsInfo {
+    /// 统计接口名（固定 sipa_eth0）
+    pub interface: String,
+    /// 用户设定的流量额度（字节）
+    pub quota_bytes: u64,
+    /// 已用总流量（rx + tx，字节）
+    pub used_bytes: u64,
+    /// 已用下行流量（字节）
+    pub rx_bytes: u64,
+    /// 已用上行流量（字节）
+    pub tx_bytes: u64,
+    /// 已用占比（0–100，超过额度时封顶 100）
+    pub used_percent: f64,
+    /// 剩余额度（字节，超过额度时为 0）
+    pub remaining_bytes: u64,
+    /// 剩余占比（0–100）
+    pub remaining_percent: f64,
+    /// 是否已超出额度
+    pub over_quota: bool,
+    /// 超出额度的字节数
+    pub over_bytes: u64,
+    /// 最近一次统计更新时间（RFC 3339 UTC）
+    pub updated_at: String,
+    /// 本轮统计起始时间（清空后重置，RFC 3339 UTC）
+    pub started_at: String,
+    /// 后台采样间隔（秒）
+    pub sampling_interval_secs: u64,
+}
+
+/// 设置流量额度请求
+#[derive(Debug, Deserialize, Default)]
+pub struct TrafficQuotaRequest {
+    /// 流量额度（字节）
+    pub quota_bytes: u64,
+}

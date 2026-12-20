@@ -35,6 +35,7 @@ use crate::{
     iptables::flush_iptables,
     models::*,
     public_ip::{self, RefreshOutcome},
+    traffic_stats,
     usb_switch,
     utils::{
         bands_to_bitmask, bitmask_to_bands, build_splband_lte_command, build_splband_nr_command,
@@ -3034,3 +3035,59 @@ pub async fn cancel_ota_handler() -> impl IntoResponse {
     }
 }
 
+
+
+// ============ 流量统计 API ============
+
+/// GET /api/traffic-stats - 获取 sipa_eth0 流量统计（已用/剩余/额度，持久化）
+pub async fn get_traffic_stats_handler() -> impl IntoResponse {
+    match traffic_stats::current_stats().await {
+        Ok(info) => (
+            StatusCode::OK,
+            Json(ApiResponse::success_with_message("Success", info)),
+        ),
+        Err(err) => (
+            StatusCode::OK,
+            Json(ApiResponse::<TrafficStatsInfo>::error(format!(
+                "流量统计暂不可用: {}",
+                err
+            ))),
+        ),
+    }
+}
+
+/// POST /api/traffic-stats/quota - 手动设置流量额度
+pub async fn set_traffic_quota_handler(
+    Json(payload): Json<TrafficQuotaRequest>,
+) -> impl IntoResponse {
+    match traffic_stats::set_quota(payload.quota_bytes).await {
+        Ok(info) => (
+            StatusCode::OK,
+            Json(ApiResponse::success_with_message("流量额度已更新", info)),
+        ),
+        Err(err) => (
+            StatusCode::OK,
+            Json(ApiResponse::<TrafficStatsInfo>::error(format!(
+                "设置流量额度失败: {}",
+                err
+            ))),
+        ),
+    }
+}
+
+/// POST /api/traffic-stats/clear - 手动清空累计流量统计（保留额度）
+pub async fn clear_traffic_stats_handler() -> impl IntoResponse {
+    match traffic_stats::clear_stats().await {
+        Ok(info) => (
+            StatusCode::OK,
+            Json(ApiResponse::success_with_message("流量统计已清空", info)),
+        ),
+        Err(err) => (
+            StatusCode::OK,
+            Json(ApiResponse::<TrafficStatsInfo>::error(format!(
+                "清空流量统计失败: {}",
+                err
+            ))),
+        ),
+    }
+}
