@@ -55,8 +55,9 @@ interface DashboardLayoutContextType {
   resetLayout: () => void
 }
 
-const DASHBOARD_LAYOUT_STORAGE_KEY = 'udx710-dashboard-layout-v12'
+const DASHBOARD_LAYOUT_STORAGE_KEY = 'udx710-dashboard-layout-v13'
 const LEGACY_DASHBOARD_LAYOUT_STORAGE_KEYS = [
+  'udx710-dashboard-layout-v12',
   'udx710-dashboard-layout-v11',
   'udx710-dashboard-layout-v10',
   'udx710-dashboard-layout-v9',
@@ -73,37 +74,38 @@ export const DASHBOARD_GRID_COLUMNS = 12
 export const DASHBOARD_GRID_MAX_ROWS = 20
 const TEXT_WIDGET_CONTENT_LIMIT = 120000
 const IMAGE_WIDGET_CONTENT_LIMIT = 8000000
-const SYSTEM_RESOURCES_DEFAULT_SIZE = { w: 3, h: 5 }
-const TRAFFIC_DEFAULT_SIZE = { w: 3, h: 5 }
+const SYSTEM_RESOURCES_DEFAULT_SIZE = { w: 3, h: 4 }
+const TRAFFIC_DEFAULT_SIZE = { w: 3, h: 4 }
 const CUSTOM_WIDGET_DEFAULT_SIZE = { w: 2, h: 2 }
 const CUSTOM_WIDGET_MIN_SIZE = { w: 1, h: 1 }
 
-// Bento 满铺布局（12 列，3.6.1 调整）
-// 顶部四卡：移动网络 4×2｜公网出口 3×2｜连接质量 3×2｜快捷控制 2×2
-// 短信快捷 12×2，随后底部三卡平行并排：实时网速 6×5｜流量统计 3×5｜系统资源 3×5
+// Bento 满铺布局（12 列，3.6.2-test 参照截图重排）
+// 顶部：公网出口 2×2 (0,0)｜移动网络 4×2 (2,0)｜连接质量 3×2 (6,0)｜系统资源 3×4 (9,0)
+// 第二行：快捷控制 2×2 (0,2)｜短信快捷 7×2 (2,2)
+// 底部：实时网速 9×5 (0,4)｜流量统计 3×4 (9,4)
 export const DEFAULT_DASHBOARD_LAYOUT: DashboardLayoutItem[] = [
-  { id: 'status', x: 0, y: 0, w: 4, h: 2, minW: 3, minH: 2 },
-  { id: 'publicIp', x: 4, y: 0, w: 3, h: 2, minW: 2, minH: 2 },
-  { id: 'connection', x: 7, y: 0, w: 3, h: 2, minW: 3, minH: 2 },
-  { id: 'quick', x: 10, y: 0, w: 2, h: 2, minW: 2, minH: 2 },
-  { id: 'sms', x: 0, y: 2, w: 12, h: 2, minW: 6, minH: 2 },
-  { id: 'speed', x: 0, y: 4, w: 6, h: 5, minW: 4, minH: 5 },
+  { id: 'publicIp', x: 0, y: 0, w: 2, h: 2, minW: 2, minH: 2 },
+  { id: 'status', x: 2, y: 0, w: 4, h: 2, minW: 3, minH: 2 },
+  { id: 'connection', x: 6, y: 0, w: 3, h: 2, minW: 3, minH: 2 },
+  {
+    id: 'resources',
+    x: 9,
+    y: 0,
+    w: SYSTEM_RESOURCES_DEFAULT_SIZE.w,
+    h: SYSTEM_RESOURCES_DEFAULT_SIZE.h,
+    minW: SYSTEM_RESOURCES_DEFAULT_SIZE.w,
+    minH: 4,
+  },
+  { id: 'quick', x: 0, y: 2, w: 2, h: 2, minW: 2, minH: 2 },
+  { id: 'sms', x: 2, y: 2, w: 7, h: 2, minW: 6, minH: 2 },
+  { id: 'speed', x: 0, y: 4, w: 9, h: 5, minW: 4, minH: 5 },
   {
     id: 'traffic',
-    x: 6,
+    x: 9,
     y: 4,
     w: TRAFFIC_DEFAULT_SIZE.w,
     h: TRAFFIC_DEFAULT_SIZE.h,
     minW: TRAFFIC_DEFAULT_SIZE.w,
-    minH: 4,
-  },
-  {
-    id: 'resources',
-    x: 9,
-    y: 4,
-    w: SYSTEM_RESOURCES_DEFAULT_SIZE.w,
-    h: SYSTEM_RESOURCES_DEFAULT_SIZE.h,
-    minW: SYSTEM_RESOURCES_DEFAULT_SIZE.w,
     minH: 4,
   },
 ]
@@ -273,6 +275,34 @@ const LEGACY_DEFAULT_LAYOUTS: LegacyDefaultLayout[] = [
     },
 
     preserveNewCards: true,
+  },
+
+  // 3.6.1 默认布局（顶部四卡 + sms 12×2 + 底部三卡）
+  {
+    positions: {
+      status: { x: 0, y: 0, w: 4, h: 2 },
+      publicIp: { x: 4, y: 0, w: 3, h: 2 },
+      connection: { x: 7, y: 0, w: 3, h: 2 },
+      quick: { x: 10, y: 0, w: 2, h: 2 },
+      sms: { x: 0, y: 2, w: 12, h: 2 },
+      speed: { x: 0, y: 4, w: 6, h: 5 },
+      traffic: { x: 6, y: 4, w: 3, h: 5 },
+      resources: { x: 9, y: 4, w: 3, h: 5 },
+    },
+  },
+
+  // 设备手动排布（3.6.2-test 参照截图）：公网出口 2×2 左上、系统资源 3×4 右上
+  {
+    positions: {
+      publicIp: { x: 0, y: 0, w: 2, h: 2 },
+      status: { x: 2, y: 0, w: 4, h: 2 },
+      connection: { x: 6, y: 0, w: 3, h: 2 },
+      quick: { x: 0, y: 2, w: 2, h: 2 },
+      sms: { x: 2, y: 2, w: 7, h: 2 },
+      resources: { x: 9, y: 0, w: 3, h: 4 },
+      speed: { x: 0, y: 4, w: 9, h: 5 },
+      traffic: { x: 9, y: 4, w: 3, h: 4 },
+    },
   },
 ]
 

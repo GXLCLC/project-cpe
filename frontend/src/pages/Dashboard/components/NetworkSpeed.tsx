@@ -599,7 +599,20 @@ export function NetworkSpeed({ systemStats, speedHistory }: NetworkSpeedProps) {
                   </Typography>
                 </Box>
                 <Box sx={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex', alignItems: 'stretch', gap: 0.75 }}>
-                  {/* 接口名下方：上传在上、下载在下；左列收紧、Y 轴变窄，趋势图向左扩展并保留小间距 */}
+                  {/* 趋势图在左，绘图区随 9 列宽卡向左铺开 */}
+                  <Box sx={{ flex: 1, minWidth: 0, minHeight: 0 }}>
+                    <DualSpeedChart
+                      rxData={iface.rxData}
+                      txData={iface.txData}
+                      windowPoints={speedWindowPoints}
+                      axis={sharedSpeedAxis}
+                      compact={isNarrow}
+                      downloadColor={downloadColor}
+                      uploadColor={uploadColor}
+                      gridColor={chartGridColor}
+                    />
+                  </Box>
+                  {/* 右侧：上传在上、下载在下（3.6.2 由左侧移到右侧，与趋势图交换位置） */}
                   <Box
                     sx={{
                       flex: '0 0 118px',
@@ -621,19 +634,6 @@ export function NetworkSpeed({ systemStats, speedHistory }: NetworkSpeedProps) {
                       icon={<ArrowDownward />}
                       color={downloadColor}
                       bytesPerSec={iface.rx_bytes_per_sec}
-                    />
-                  </Box>
-                  {/* 趋势图：与速率数值保留少量间距，绘图区随卡片宽度向右延伸 */}
-                  <Box sx={{ flex: 1, minWidth: 0, minHeight: 0 }}>
-                    <DualSpeedChart
-                      rxData={iface.rxData}
-                      txData={iface.txData}
-                      windowPoints={speedWindowPoints}
-                      axis={sharedSpeedAxis}
-                      compact={isNarrow}
-                      downloadColor={downloadColor}
-                      uploadColor={uploadColor}
-                      gridColor={chartGridColor}
                     />
                   </Box>
                 </Box>

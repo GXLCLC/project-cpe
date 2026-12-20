@@ -222,6 +222,8 @@ export function TrafficStats() {
   const [quotaError, setQuotaError] = useState<string | null>(null)
   const [savingQuota, setSavingQuota] = useState(false)
   const [clearing, setClearing] = useState(false)
+  const [clearDialogOpen, setClearDialogOpen] = useState(false)
+  const [clearError, setClearError] = useState<string | null>(null)
   const [reloadNonce, setReloadNonce] = useState(0)
   const mountedRef = useRef(true)
 
@@ -307,21 +309,29 @@ export function TrafficStats() {
     }
   }, [quotaInput, quotaUnit])
 
+  const openClearDialog = useCallback(() => {
+    if (clearing) return
+    setClearError(null)
+    setClearDialogOpen(true)
+  }, [clearing])
+
   const handleClear = useCallback(async () => {
     if (clearing) return
     setClearing(true)
+    setClearError(null)
     try {
       const response = await api.clearTrafficStats()
       if (!mountedRef.current) return
       if (response.status === 'ok' && response.data) {
         setStats(response.data)
         setError(null)
+        setClearDialogOpen(false)
       } else {
-        setError(response.message || '清空流量统计失败')
+        setClearError(response.message || '清空流量统计失败')
       }
     } catch (err) {
       if (!mountedRef.current) return
-      setError(err instanceof Error ? err.message : String(err))
+      setClearError(err instanceof Error ? err.message : String(err))
     } finally {
       if (mountedRef.current) setClearing(false)
     }
@@ -421,7 +431,7 @@ export function TrafficStats() {
               size="small"
               variant="outlined"
               aria-label="清空流量统计"
-              onClick={() => void handleClear()}
+              onClick={openClearDialog}
               disabled={clearing || !stats}
               sx={{
                 flex: '1 1 0',
@@ -705,6 +715,42 @@ export function TrafficStats() {
             startIcon={savingQuota ? <CircularProgress size={13} color="inherit" /> : <Check sx={{ fontSize: 16 }} />}
           >
             保存
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* 清空流量统计二次确认对话框 */}
+      <Dialog
+        open={clearDialogOpen}
+        onClose={() => { if (!clearing) setClearDialogOpen(false) }}
+        fullWidth
+        maxWidth="xs"
+      >
+        <DialogTitle sx={{ fontSize: '1rem', fontWeight: 650, pb: 0.5 }}>确认清空流量统计？</DialogTitle>
+        <DialogContent sx={{ pt: '6px !important' }}>
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.5 }}>
+            将清零当前累计的 sipa_eth0 上下行流量（下行 {stats ? formatBytes(stats.rx_bytes) : '-'} · 上行 {stats ? formatBytes(stats.tx_bytes) : '-'}），
+            已设置的流量额度 {quotaLabel} 保持不变。清空后无法恢复。
+          </Typography>
+          {clearError && (
+            <Typography color="error" sx={{ mt: 1, fontSize: '0.72rem' }}>
+              {clearError}
+            </Typography>
+          )}
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button size="small" onClick={() => setClearDialogOpen(false)} disabled={clearing}>
+            取消
+          </Button>
+          <Button
+            size="small"
+            variant="contained"
+            color="error"
+            onClick={() => void handleClear()}
+            disabled={clearing}
+            startIcon={clearing ? <CircularProgress size={13} color="inherit" /> : <DeleteSweep sx={{ fontSize: 16 }} />}
+          >
+            确认清空
           </Button>
         </DialogActions>
       </Dialog>

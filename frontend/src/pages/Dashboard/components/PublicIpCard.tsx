@@ -124,7 +124,7 @@ export function PublicIpCard() {
       ? '尚未更新'
       : showStale
         ? `旧缓存 · ${relative}`
-        : `${relative}更新`
+        : relative
   const footerTitle = message || (info ? `最近更新：${relative}` : '尚未成功获取公网出口信息')
   const ipText = loading ? '查询中…' : (info?.ipv4 || '未知')
   const regionText = loading
@@ -153,7 +153,7 @@ export function PublicIpCard() {
           boxSizing: 'border-box',
           display: 'flex',
           flexDirection: 'column',
-          p: '12px 14px !important',
+          p: '12px 12px !important',
         }}
       >
         {/* 顶部：蓝色图标 + IP信息 + 右侧方形刷新按钮 */}
@@ -168,9 +168,9 @@ export function PublicIpCard() {
             <Box
               component="span"
               sx={{
-                width: 30,
-                height: 30,
-                borderRadius: '9px',
+                width: 24,
+                height: 24,
+                borderRadius: '7px',
                 bgcolor: isDark ? 'rgba(59,130,246,0.16)' : '#EFF6FF',
                 color: isDark ? '#60A5FA' : '#3B82F6',
                 display: 'inline-grid',
@@ -178,12 +178,12 @@ export function PublicIpCard() {
                 flex: '0 0 auto',
               }}
             >
-              <Public sx={{ fontSize: 17 }} />
+              <Public sx={{ fontSize: 14 }} />
             </Box>
             <Typography
               component="div"
               sx={{
-                fontSize: '0.9rem',
+                fontSize: '0.78rem',
                 fontWeight: 650,
                 letterSpacing: '-0.01em',
                 color: primaryColor,
@@ -200,10 +200,10 @@ export function PublicIpCard() {
             onClick={() => void handleRefresh()}
             disabled={loading || refreshing}
             sx={{
-              width: 28,
-              height: 28,
+              width: 22,
+              height: 22,
               p: 0,
-              borderRadius: '9px',
+              borderRadius: '7px',
               border: '1px solid',
               borderColor: dividerColor,
               color: 'text.secondary',
@@ -213,14 +213,14 @@ export function PublicIpCard() {
             }}
           >
             {refreshing
-              ? <CircularProgress size={14} thickness={5} sx={{ color: 'primary.main' }} />
-              : <Refresh sx={{ fontSize: 17 }} />}
+              ? <CircularProgress size={12} thickness={5} sx={{ color: 'primary.main' }} />
+              : <Refresh sx={{ fontSize: 14 }} />}
           </IconButton>
         </Box>
 
-        {/* IPv4 大号数值 + 地区与运营商标签 */}
-        <Box sx={{ mt: '5px', minWidth: 0, flex: '0 0 auto' }}>
-          <Typography component="div" sx={{ fontSize: '0.62rem', color: 'text.secondary', lineHeight: 1.1 }}>
+        {/* IPv4 数值 + 地区与运营商标签（整体缩小以适配 2 列窄卡） */}
+        <Box sx={{ mt: '4px', minWidth: 0, flex: '0 0 auto' }}>
+          <Typography component="div" sx={{ fontSize: '0.58rem', color: 'text.secondary', lineHeight: 1.1 }}>
             IPv4
           </Typography>
           <Typography
@@ -228,9 +228,9 @@ export function PublicIpCard() {
             noWrap
             title={info?.ipv4 || undefined}
             sx={{
-              mt: '2px',
+              mt: '1px',
               fontFamily: '"Geist Mono", "Cascadia Mono", Consolas, monospace',
-              fontSize: '1.18rem',
+              fontSize: '0.86rem',
               fontWeight: 700,
               letterSpacing: '-0.03em',
               color: info?.ipv4 ? primaryColor : mutedColor,
@@ -240,11 +240,11 @@ export function PublicIpCard() {
           >
             {ipText}
           </Typography>
-          <Box display="flex" alignItems="center" gap="6px" sx={{ mt: '5px', minWidth: 0 }}>
+          <Box display="flex" alignItems="center" gap="3px" sx={{ mt: '4px', minWidth: 0 }}>
             <Typography
               component="span"
               noWrap
-              sx={{ fontSize: '0.82rem', fontWeight: 550, color: 'text.primary', lineHeight: 1.1, minWidth: 0 }}
+              sx={{ fontSize: '0.66rem', fontWeight: 550, color: 'text.primary', lineHeight: 1.1, minWidth: 0 }}
             >
               {regionText}
             </Typography>
@@ -257,13 +257,13 @@ export function PublicIpCard() {
               sx={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '4px',
-                height: 22,
-                px: '8px',
-                borderRadius: '7px',
+                gap: '3px',
+                height: 17,
+                px: '5px',
+                borderRadius: '6px',
                 bgcolor: alpha(carrierColor, isDark ? 0.18 : 0.12),
                 color: carrierColor,
-                fontSize: '0.72rem',
+                fontSize: '0.6rem',
                 fontWeight: 650,
                 lineHeight: 1,
                 whiteSpace: 'nowrap',
@@ -294,17 +294,17 @@ export function PublicIpCard() {
         <Box
           sx={{
             mt: 'auto',
-            pt: '5px',
+            pt: '4px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: '4px',
+            gap: '3px',
             minWidth: 0,
             borderTop: '1px dashed',
             borderColor: dividerColor,
           }}
         >
-          <Box display="inline-flex" alignItems="center" gap="4px" title={footerTitle} sx={{ minWidth: 0 }}>
+          <Box display="inline-flex" alignItems="center" gap="3px" title={footerTitle} sx={{ minWidth: 0 }}>
             <Box
               component="span"
               sx={{ width: 5, height: 5, borderRadius: '50%', bgcolor: footerDotColor, flex: '0 0 auto' }}
@@ -312,7 +312,7 @@ export function PublicIpCard() {
             <Typography
               component="span"
               noWrap
-              sx={{ fontSize: '0.6rem', color: 'text.secondary', lineHeight: 1, minWidth: 0 }}
+              sx={{ fontSize: '0.54rem', color: 'text.secondary', lineHeight: 1, minWidth: 0 }}
             >
               {footerText}
             </Typography>
@@ -320,9 +320,9 @@ export function PublicIpCard() {
           <Typography
             component="span"
             noWrap
-            sx={{ fontSize: '0.58rem', color: 'text.secondary', lineHeight: 1, flex: '0 0 auto', whiteSpace: 'nowrap' }}
+            sx={{ fontSize: '0.52rem', color: 'text.secondary', lineHeight: 1, flex: '0 0 auto', whiteSpace: 'nowrap' }}
           >
-            每1小时自动更新
+            1小时自动更新
           </Typography>
         </Box>
       </CardContent>
