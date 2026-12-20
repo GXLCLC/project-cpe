@@ -55,8 +55,9 @@ interface DashboardLayoutContextType {
   resetLayout: () => void
 }
 
-const DASHBOARD_LAYOUT_STORAGE_KEY = 'udx710-dashboard-layout-v13'
+const DASHBOARD_LAYOUT_STORAGE_KEY = 'udx710-dashboard-layout-v14'
 const LEGACY_DASHBOARD_LAYOUT_STORAGE_KEYS = [
+  'udx710-dashboard-layout-v13',
   'udx710-dashboard-layout-v12',
   'udx710-dashboard-layout-v11',
   'udx710-dashboard-layout-v10',
@@ -79,13 +80,13 @@ const TRAFFIC_DEFAULT_SIZE = { w: 3, h: 4 }
 const CUSTOM_WIDGET_DEFAULT_SIZE = { w: 2, h: 2 }
 const CUSTOM_WIDGET_MIN_SIZE = { w: 1, h: 1 }
 
-// Bento 满铺布局（12 列，3.6.2-test 参照截图重排）
-// 顶部：公网出口 2×2 (0,0)｜移动网络 4×2 (2,0)｜连接质量 3×2 (6,0)｜系统资源 3×4 (9,0)
+// Bento 满铺布局（12 列，3.6.3：公网出口加宽 1 列，移动网络右移缩 1 列）
+// 顶部：公网出口 3×2 (0,0)｜移动网络 3×2 (3,0)｜连接质量 3×2 (6,0)｜系统资源 3×4 (9,0)
 // 第二行：快捷控制 2×2 (0,2)｜短信快捷 7×2 (2,2)
 // 底部：实时网速 9×5 (0,4)｜流量统计 3×4 (9,4)
 export const DEFAULT_DASHBOARD_LAYOUT: DashboardLayoutItem[] = [
-  { id: 'publicIp', x: 0, y: 0, w: 2, h: 2, minW: 2, minH: 2 },
-  { id: 'status', x: 2, y: 0, w: 4, h: 2, minW: 3, minH: 2 },
+  { id: 'publicIp', x: 0, y: 0, w: 3, h: 2, minW: 2, minH: 2 },
+  { id: 'status', x: 3, y: 0, w: 3, h: 2, minW: 3, minH: 2 },
   { id: 'connection', x: 6, y: 0, w: 3, h: 2, minW: 3, minH: 2 },
   {
     id: 'resources',
@@ -291,7 +292,8 @@ const LEGACY_DEFAULT_LAYOUTS: LegacyDefaultLayout[] = [
     },
   },
 
-  // 设备手动排布（3.6.2-test 参照截图）：公网出口 2×2 左上、系统资源 3×4 右上
+  // 3.6.2-test 默认布局（公网出口 2×2 左上、移动网络 4×2、系统资源 3×4 右上）
+  // 同时匹配设备当时保存的同坐标手动排布，升级到 3.6.3 时迁移为新的 3+3 顶部排布
   {
     positions: {
       publicIp: { x: 0, y: 0, w: 2, h: 2 },
