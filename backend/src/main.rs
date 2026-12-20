@@ -36,6 +36,7 @@ use tracing::{info, warn};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt, EnvFilter};
 use zbus::Connection;
 
+mod cell_guard;
 mod config;
 mod db;
 mod dbus;
@@ -238,6 +239,9 @@ async fn main() -> Result<()> {
     // 启动公网出口 IP 查询服务（启动延迟后首次查询，之后每小时刷新）
     public_ip::init_and_spawn();
 
+    // 启动小区锁守护（夜间自动解锁/重锁 + 掉线自愈）
+    cell_guard::init_and_spawn(Arc::clone(&app_state.dbus_conn));
+
     // Build routes - 使用统一的 AppState
     let app = Router::new()
         // ========== AT 指令接口 ==========
@@ -273,6 +277,7 @@ async fn main() -> Result<()> {
         .route("/api/band-lock", get(get_band_lock_handler).post(set_band_lock_handler).options(options_handler))
         .route("/api/cell-lock", get(get_cell_lock_handler).post(set_cell_lock_handler).options(options_handler))
         .route("/api/cell-lock/unlock-all", post(unlock_all_cells_handler).options(options_handler))
+        .route("/api/cell-lock/guard", get(get_cell_guard_handler).post(update_cell_guard_handler).options(options_handler))
         // ========== APN 管理接口 ==========
         .route("/api/apn", get(get_apn_list_handler).post(set_apn_handler).options(options_handler))
         // ========== 电话功能接口 ==========

@@ -9,7 +9,7 @@
  * Copyright (c) 2025 by 1orz, All Rights Reserved. 
  */
 import { RatBadge } from '@/components/RatBadge'
-import { useEffect, useState, type ChangeEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import {
   Box,
   Typography,
@@ -68,12 +68,68 @@ import {
   SimCard,
   NetworkCheck,
   SignalCellularAlt,
+  Security,
 } from '@mui/icons-material'
 import Grid from '@mui/material/Grid'
 import { api, type RadioMode, type BandLockStatus, type BandLockRequest } from '../api'
 import { useRefreshInterval } from '../contexts/RefreshContext'
 import ErrorSnackbar from '../components/ErrorSnackbar'
-import type { CellsResponse, OperatorListResponse, CellLocationResponse, CellLockStatusResponse, NetworkInterfaceInfo, IpAddress, ApnContext, NetworkInfo } from '../api/types'
+import type { CellsResponse, OperatorListResponse, CellLocationResponse, CellLockStatusResponse, NetworkInterfaceInfo, IpAddress, ApnContext, NetworkInfo, CellGuardSettings, CellGuardLock, CellGuardStatusResponse } from '../api/types'
+
+// 小区锁守护表单与展示辅助
+interface GuardFormState {
+  enabled: boolean
+  nightly_unlock_enabled: boolean
+  nightly_unlock_start: string
+  nightly_unlock_end: string
+  relock_after_window: boolean
+  failure_threshold_minutes: string
+  recovery_attempts: string
+}
+
+const DEFAULT_GUARD_FORM: GuardFormState = {
+  enabled: true,
+  nightly_unlock_enabled: true,
+  nightly_unlock_start: '03:30',
+  nightly_unlock_end: '06:30',
+  relock_after_window: true,
+  failure_threshold_minutes: '3',
+  recovery_attempts: '1',
+}
+
+const toGuardForm = (settings: CellGuardSettings): GuardFormState => ({
+  enabled: settings.enabled,
+  nightly_unlock_enabled: settings.nightly_unlock_enabled,
+  nightly_unlock_start: settings.nightly_unlock_start,
+  nightly_unlock_end: settings.nightly_unlock_end,
+  relock_after_window: settings.relock_after_window,
+  failure_threshold_minutes: String(Math.max(0.5, Math.round((settings.failure_threshold_secs / 60) * 10) / 10)),
+  recovery_attempts: String(settings.recovery_attempts),
+})
+
+const formatGuardLock = (lock?: CellGuardLock | null) => {
+  if (!lock) return '无'
+  return `${lock.rat === 16 ? 'NR' : lock.rat === 12 ? 'LTE' : `RAT ${lock.rat}`} ARFCN=${lock.arfcn} / PCI=${lock.pci}`
+}
+
+const formatGuardTime = (iso?: string | null) => {
+  if (!iso) return '-'
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return iso
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+}
+
+type GuardChipColor = 'default' | 'success' | 'warning' | 'error' | 'info'
+const GUARD_HEALTH_META: Record<string, { label: string; color: GuardChipColor }> = {
+  disabled: { label: '已停用', color: 'default' },
+  idle: { label: '未锁定小区', color: 'info' },
+  healthy: { label: '运行正常', color: 'success' },
+  abnormal: { label: '锁定异常', color: 'warning' },
+  suspended: { label: '夜间已解锁', color: 'warning' },
+  fallback: { label: '已回退自动', color: 'warning' },
+  unknown: { label: '检测中', color: 'default' },
+}
 
 // UDX710 设备支持的频段列表
 const LTE_FDD_BANDS = [1, 3, 5, 8]
@@ -115,6 +171,13 @@ export default function NetworkPage() {
   const [tabValue, setTabValue] = useState(0)
   const [networkInfo, setNetworkInfo] = useState<NetworkInfo | null>(null)
   const [repairing5g, setRepairing5g] = useState(false)
+
+  // 小区锁守护状态与设置表单
+  const [cellGuard, setCellGuard] = useState<CellGuardStatusResponse | null>(null)
+  const [guardForm, setGuardForm] = useState<GuardFormState>(DEFAULT_GUARD_FORM)
+  const [guardDirty, setGuardDirty] = useState(false)
+  const [guardSaving, setGuardSaving] = useState(false)
+  const guardDirtyRef = useRef(false)
   
   const [cellsInfo, setCellsInfo] = useState<CellsResponse | null>(null)
   const [operators, setOperators] = useState<OperatorListResponse | null>(null)
@@ -247,13 +310,14 @@ export default function NetworkPage() {
     setError(null)
     
     try {
-      const [cellsRes, operatorsRes, cellLocRes, cellLockRes, interfacesRes, networkRes] = await Promise.all([
+      const [cellsRes, operatorsRes, cellLocRes, cellLockRes, interfacesRes, networkRes, guardRes] = await Promise.all([
         api.getCellsInfo(),
         api.getOperators(),
         api.getCellLocationInfo(),
         api.getCellLockStatus(),
         api.getNetworkInterfaces(),
         api.getNetworkInfo(),
+        api.getCellGuardStatus(),
       ])
       
       if (cellsRes.data) setCellsInfo(cellsRes.data)
@@ -262,6 +326,10 @@ export default function NetworkPage() {
       if (cellLockRes.data) setCellLockStatus(cellLockRes.data)
       if (interfacesRes.data) setInterfaces(interfacesRes.data.interfaces)
       if (networkRes.data) setNetworkInfo(networkRes.data)
+      if (guardRes.data) {
+        setCellGuard(guardRes.data)
+        if (!guardDirtyRef.current) setGuardForm(toGuardForm(guardRes.data.settings))
+      }
 
       if (includeApn) {
         const apnRes = await api.getApnList()
@@ -483,6 +551,58 @@ export default function NetworkPage() {
       setError(err instanceof Error ? err.message : String(err))
     } finally {
       setUnlocking(false)
+    }
+  }
+
+  // 更新守护表单字段（标记未保存，避免轮询回写覆盖编辑中的内容）
+  const updateGuardField = (patch: Partial<GuardFormState>) => {
+    guardDirtyRef.current = true
+    setGuardDirty(true)
+    setGuardForm((prev) => ({ ...prev, ...patch }))
+  }
+
+  // 保存小区锁守护设置
+  const handleSaveCellGuard = async () => {
+    const minutes = parseFloat(guardForm.failure_threshold_minutes)
+    if (!Number.isFinite(minutes) || minutes < 0.5 || minutes > 30) {
+      setError('掉线判定阈值请输入 0.5–30 之间的分钟数')
+      return
+    }
+    const attempts = parseInt(guardForm.recovery_attempts, 10)
+    if (!Number.isInteger(attempts) || attempts < 0 || attempts > 3) {
+      setError('重放次数请输入 0–3 的整数')
+      return
+    }
+    if (!guardForm.nightly_unlock_start || !guardForm.nightly_unlock_end) {
+      setError('请选择夜间解锁的开始与结束时间')
+      return
+    }
+
+    setGuardSaving(true)
+    setError(null)
+    try {
+      const result = await api.updateCellGuardSettings({
+        enabled: guardForm.enabled,
+        nightly_unlock_enabled: guardForm.nightly_unlock_enabled,
+        nightly_unlock_start: guardForm.nightly_unlock_start,
+        nightly_unlock_end: guardForm.nightly_unlock_end,
+        relock_after_window: guardForm.relock_after_window,
+        failure_threshold_secs: Math.round(minutes * 60),
+        recovery_attempts: attempts,
+      })
+      if (result.status === 'ok' && result.data) {
+        setCellGuard(result.data)
+        setGuardForm(toGuardForm(result.data.settings))
+        guardDirtyRef.current = false
+        setGuardDirty(false)
+        setSuccess(result.message || '小区锁守护设置已保存')
+      } else {
+        setError(result.message || '保存小区锁守护设置失败')
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setGuardSaving(false)
     }
   }
 
@@ -1109,6 +1229,205 @@ export default function NetworkPage() {
                 </TableBody>
               </Table>
             </TableContainer>
+          </CardContent>
+        </Card>
+
+        {/* 小区锁守护：夜间自动解锁/重锁 + 掉线自愈 */}
+        <Card sx={{ mt: 2 }}>
+          <Box sx={{ p: 1.5, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}>
+            <Box display="flex" alignItems="center" gap={1} flexWrap="wrap">
+              <Security fontSize="small" color="primary" />
+              <Typography variant="subtitle2" fontWeight="medium">小区锁守护</Typography>
+              <Chip
+                size="small"
+                label={GUARD_HEALTH_META[cellGuard?.health || 'unknown']?.label || '检测中'}
+                color={GUARD_HEALTH_META[cellGuard?.health || 'unknown']?.color || 'default'}
+                variant={cellGuard?.health === 'healthy' ? 'filled' : 'outlined'}
+              />
+              {cellGuard?.in_night_window && (
+                <Chip size="small" label="夜间保护窗口" color="warning" variant="outlined" />
+              )}
+              {cellGuard?.suspended && (
+                <Chip size="small" label="已自动解锁，窗口后重锁" color="warning" variant="outlined" />
+              )}
+              {guardDirty && (
+                <Typography variant="caption" color="warning.main">有未保存修改</Typography>
+              )}
+            </Box>
+            <Button
+              variant="contained"
+              size="small"
+              onClick={() => void handleSaveCellGuard()}
+              disabled={guardSaving || !cellGuard}
+              startIcon={guardSaving ? <CircularProgress size={14} /> : <Lock />}
+              sx={{ minHeight: 30, px: 1.25 }}
+            >
+              {guardSaving ? '保存中' : '保存设置'}
+            </Button>
+          </Box>
+          <CardContent sx={{ pt: 0, px: { xs: 1.5, sm: 2 } }}>
+            <Alert
+              severity="info"
+              sx={{ mb: 1.5, py: 0.25, '& .MuiAlert-message': { fontSize: '0.75rem', lineHeight: 1.45 } }}
+            >
+              硬锁单个 PCI 小区时，夜间基站节能或维护可能导致目标小区短暂消失且基带不会自动重搜。
+              开启守护后：夜间窗口内自动解除小区锁并在结束后重锁；白天锁定掉线超过阈值时先自动重放锁定流程，仍失败则解除小区锁并回退到 4G/5G 自动模式。
+            </Alert>
+
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, alignItems: 'center', mb: 1 }}>
+              <FormControlLabel
+                control={
+                  <Switch
+                    size="small"
+                    checked={guardForm.enabled}
+                    onChange={(e) => updateGuardField({ enabled: e.target.checked })}
+                  />
+                }
+                label={<Typography variant="caption">启用守护</Typography>}
+                sx={{ mr: 2 }}
+              />
+              <FormControlLabel
+                control={
+                  <Switch
+                    size="small"
+                    checked={guardForm.nightly_unlock_enabled}
+                    onChange={(e) => updateGuardField({ nightly_unlock_enabled: e.target.checked })}
+                    disabled={!guardForm.enabled}
+                  />
+                }
+                label={<Typography variant="caption">夜间自动解锁</Typography>}
+                sx={{ mr: 2 }}
+              />
+              <FormControlLabel
+                control={
+                  <Switch
+                    size="small"
+                    checked={guardForm.relock_after_window}
+                    onChange={(e) => updateGuardField({ relock_after_window: e.target.checked })}
+                    disabled={!guardForm.enabled || !guardForm.nightly_unlock_enabled}
+                  />
+                }
+                label={<Typography variant="caption">窗口结束后自动重锁</Typography>}
+              />
+            </Box>
+
+            <Stack direction="row" spacing={1} rowGap={1} flexWrap="wrap" useFlexGap sx={{ mb: 1.25 }}>
+              <TextField
+                label="夜间解锁开始"
+                type="time"
+                size="small"
+                value={guardForm.nightly_unlock_start}
+                onChange={(e) => updateGuardField({ nightly_unlock_start: e.target.value })}
+                disabled={!guardForm.enabled || !guardForm.nightly_unlock_enabled}
+                InputLabelProps={{ shrink: true }}
+                sx={{ width: 142, '& .MuiInputBase-input': { fontSize: '0.8rem' } }}
+              />
+              <TextField
+                label="夜间解锁结束"
+                type="time"
+                size="small"
+                value={guardForm.nightly_unlock_end}
+                onChange={(e) => updateGuardField({ nightly_unlock_end: e.target.value })}
+                disabled={!guardForm.enabled || !guardForm.nightly_unlock_enabled}
+                InputLabelProps={{ shrink: true }}
+                sx={{ width: 142, '& .MuiInputBase-input': { fontSize: '0.8rem' } }}
+              />
+              <TextField
+                label="掉线判定（分钟）"
+                type="number"
+                size="small"
+                value={guardForm.failure_threshold_minutes}
+                onChange={(e) => updateGuardField({ failure_threshold_minutes: e.target.value })}
+                disabled={!guardForm.enabled}
+                inputProps={{ min: 0.5, max: 30, step: 0.5 }}
+                sx={{ width: 142, '& .MuiInputBase-input': { fontSize: '0.8rem' } }}
+              />
+              <TextField
+                label="自动重放次数"
+                type="number"
+                size="small"
+                value={guardForm.recovery_attempts}
+                onChange={(e) => updateGuardField({ recovery_attempts: e.target.value })}
+                disabled={!guardForm.enabled}
+                inputProps={{ min: 0, max: 3, step: 1 }}
+                sx={{ width: 128, '& .MuiInputBase-input': { fontSize: '0.8rem' } }}
+              />
+            </Stack>
+
+            {cellGuard && (
+              <Box
+                sx={{
+                  p: 1,
+                  mb: 1.25,
+                  bgcolor: 'action.hover',
+                  borderRadius: 1,
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  columnGap: 1.5,
+                  rowGap: 0.5,
+                }}
+              >
+                <Typography variant="caption" color="text.secondary">
+                  期望锁定：<strong>{formatGuardLock(cellGuard.desired_lock)}</strong>
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  模组回读：<strong>{formatGuardLock(cellGuard.modem_lock)}</strong>
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  注册状态：<strong>{cellGuard.registration}</strong>
+                </Typography>
+                {cellGuard.abnormal_since && (
+                  <Typography variant="caption" color="warning.main">
+                    异常开始：{formatGuardTime(cellGuard.abnormal_since)}
+                  </Typography>
+                )}
+                {cellGuard.recovery_attempts_used > 0 && (
+                  <Typography variant="caption" color="warning.main">
+                    本轮已重放：{cellGuard.recovery_attempts_used} 次
+                  </Typography>
+                )}
+                {cellGuard.last_check_at && (
+                  <Typography variant="caption" color="text.secondary">
+                    最近检查：{formatGuardTime(cellGuard.last_check_at)}
+                  </Typography>
+                )}
+              </Box>
+            )}
+
+            <Typography variant="caption" color="text.secondary" fontWeight={600} sx={{ display: 'block', mb: 0.5 }}>
+              最近事件
+            </Typography>
+            {cellGuard?.events && cellGuard.events.length > 0 ? (
+              <Box
+                sx={{
+                  maxHeight: 132,
+                  overflowY: 'auto',
+                  border: '1px solid',
+                  borderColor: 'divider',
+                  borderRadius: 1,
+                  p: 0.75,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 0.5,
+                }}
+              >
+                {[...cellGuard.events].slice(-6).reverse().map((ev, idx) => (
+                  <Box key={`${ev.time}-${idx}`} display="flex" gap={1} alignItems="baseline">
+                    <Typography
+                      variant="caption"
+                      sx={{ fontFamily: 'monospace', color: 'text.secondary', flexShrink: 0, fontSize: '0.66rem' }}
+                    >
+                      {formatGuardTime(ev.time)}
+                    </Typography>
+                    <Typography variant="caption" sx={{ fontSize: '0.72rem', lineHeight: 1.35 }}>
+                      {ev.message}
+                    </Typography>
+                  </Box>
+                ))}
+              </Box>
+            ) : (
+              <Typography variant="caption" color="text.secondary">暂无事件记录</Typography>
+            )}
           </CardContent>
         </Card>
 

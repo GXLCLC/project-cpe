@@ -820,6 +820,114 @@ fn default_nr_rat() -> u8 {
 #[derive(Debug, Deserialize, Default)]
 pub struct CellUnlockRequest {}
 
+// ============ 小区锁守护模型 ============
+
+/// 小区锁守护设置
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CellGuardSettings {
+    /// 是否启用小区锁守护
+    pub enabled: bool,
+    /// 夜间保护窗口内是否自动解除小区锁
+    pub nightly_unlock_enabled: bool,
+    /// 夜间保护窗口开始时间（HH:MM，北京时间）
+    pub nightly_unlock_start: String,
+    /// 夜间保护窗口结束时间（HH:MM，北京时间）
+    pub nightly_unlock_end: String,
+    /// 夜间窗口结束后是否自动恢复原小区锁定
+    pub relock_after_window: bool,
+    /// 掉线判定阈值（秒），持续无注册超过该时长触发自动恢复
+    pub failure_threshold_secs: u64,
+    /// 回退 Auto 前自动重放锁定流程的次数（0 表示直接回退）
+    pub recovery_attempts: u32,
+    /// 守护检查间隔（秒）
+    pub check_interval_secs: u64,
+}
+
+impl Default for CellGuardSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            nightly_unlock_enabled: true,
+            nightly_unlock_start: "03:30".to_string(),
+            nightly_unlock_end: "06:30".to_string(),
+            relock_after_window: true,
+            failure_threshold_secs: 180,
+            recovery_attempts: 1,
+            check_interval_secs: 30,
+        }
+    }
+}
+
+/// 小区锁守护设置更新请求（均为可选字段）
+#[derive(Debug, Clone, Deserialize, Default)]
+pub struct CellGuardSettingsPatch {
+    #[serde(default)]
+    pub enabled: Option<bool>,
+    #[serde(default)]
+    pub nightly_unlock_enabled: Option<bool>,
+    #[serde(default)]
+    pub nightly_unlock_start: Option<String>,
+    #[serde(default)]
+    pub nightly_unlock_end: Option<String>,
+    #[serde(default)]
+    pub relock_after_window: Option<bool>,
+    #[serde(default)]
+    pub failure_threshold_secs: Option<u64>,
+    #[serde(default)]
+    pub recovery_attempts: Option<u32>,
+    #[serde(default)]
+    pub check_interval_secs: Option<u64>,
+}
+
+/// 小区锁定参数（RAT / ARFCN / PCI）
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CellGuardLock {
+    /// RAT 类型：16=NR，12=LTE
+    pub rat: u8,
+    /// 绝对频点号
+    pub arfcn: u32,
+    /// 物理小区标识
+    pub pci: u16,
+}
+
+/// 小区锁守护事件
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CellGuardEvent {
+    /// 事件时间（RFC 3339，UTC+8）
+    pub time: String,
+    /// 事件类型标识
+    pub kind: String,
+    /// 面向用户的说明
+    pub message: String,
+}
+
+/// 小区锁守护状态响应
+#[derive(Debug, Clone, Serialize, Default)]
+pub struct CellGuardStatusResponse {
+    /// 当前守护设置
+    pub settings: CellGuardSettings,
+    /// 期望保留的小区锁定（夜间解锁期间仍保留，便于窗口结束后重锁）
+    pub desired_lock: Option<CellGuardLock>,
+    /// 最近一次从模组回读的小区锁定
+    pub modem_lock: Option<CellGuardLock>,
+    /// 是否处于夜间自动解锁挂起状态
+    pub suspended: bool,
+    /// 当前时间是否处于夜间保护窗口内
+    pub in_night_window: bool,
+    /// 守护健康状态：disabled / idle / healthy / abnormal / suspended / fallback / unknown
+    pub health: String,
+    /// 最近一次注册状态说明
+    pub registration: String,
+    /// 异常开始时间（RFC 3339，UTC+8）
+    pub abnormal_since: Option<String>,
+    /// 本轮异常已执行的重放次数
+    pub recovery_attempts_used: u32,
+    /// 最近一次检查时间（RFC 3339，UTC+8）
+    pub last_check_at: Option<String>,
+    /// 最近事件列表（按时间升序，最多保留 30 条）
+    pub events: Vec<CellGuardEvent>,
+}
+
 // ============ 电话相关模型 ============
 
 /// 拨打电话请求

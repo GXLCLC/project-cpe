@@ -39,6 +39,8 @@ import type {
   CellLockStatusResponse,
   CellLockRequest,
   CellLockResult,
+  CellGuardStatusResponse,
+  CellGuardSettingsPatch,
   CallInfo,
   CallListResponse,
   MakeCallRequest,
@@ -313,6 +315,19 @@ class UDX710API {
     return request<ApiResponse<CellLockResult>>('/cell-lock/unlock-all', {
       method: 'POST',
       body: JSON.stringify({}),
+    })
+  }
+
+  // 获取小区锁守护状态、设置与最近事件
+  async getCellGuardStatus() {
+    return request<ApiResponse<CellGuardStatusResponse>>('/cell-lock/guard')
+  }
+
+  // 更新小区锁守护设置
+  async updateCellGuardSettings(patch: CellGuardSettingsPatch) {
+    return request<ApiResponse<CellGuardStatusResponse>>('/cell-lock/guard', {
+      method: 'POST',
+      body: JSON.stringify(patch),
     })
   }
 

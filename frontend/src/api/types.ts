@@ -786,3 +786,58 @@ export interface DhcpClientsResponse {
   total: number // 客户端总数
   updated_at: string // 采集时间（RFC 3339 UTC）
 }
+
+// ========== 小区锁守护 ==========
+
+// 小区锁守护设置
+export interface CellGuardSettings {
+  enabled: boolean // 是否启用守护
+  nightly_unlock_enabled: boolean // 夜间窗口内是否自动解锁
+  nightly_unlock_start: string // 夜间解锁开始时间 (HH:MM，北京时间)
+  nightly_unlock_end: string // 夜间解锁结束时间 (HH:MM，北京时间)
+  relock_after_window: boolean // 窗口结束后是否自动重锁
+  failure_threshold_secs: number // 掉线判定阈值（秒）
+  recovery_attempts: number // 回退 Auto 前自动重放锁定次数
+  check_interval_secs: number // 检查间隔（秒）
+}
+
+// 小区锁守护设置更新请求
+export interface CellGuardSettingsPatch {
+  enabled?: boolean
+  nightly_unlock_enabled?: boolean
+  nightly_unlock_start?: string
+  nightly_unlock_end?: string
+  relock_after_window?: boolean
+  failure_threshold_secs?: number
+  recovery_attempts?: number
+  check_interval_secs?: number
+}
+
+// 小区锁定参数
+export interface CellGuardLock {
+  rat: number // 16=NR，12=LTE
+  arfcn: number // 绝对频点号
+  pci: number // 物理小区标识
+}
+
+// 小区锁守护事件
+export interface CellGuardEvent {
+  time: string // RFC 3339（UTC+8）
+  kind: string // 事件类型
+  message: string // 说明
+}
+
+// 小区锁守护状态
+export interface CellGuardStatusResponse {
+  settings: CellGuardSettings
+  desired_lock: CellGuardLock | null
+  modem_lock: CellGuardLock | null
+  suspended: boolean // 是否处于夜间解锁挂起
+  in_night_window: boolean // 当前是否在夜间保护窗口
+  health: string // disabled / idle / healthy / abnormal / suspended / fallback / unknown
+  registration: string
+  abnormal_since: string | null
+  recovery_attempts_used: number
+  last_check_at: string | null
+  events: CellGuardEvent[]
+}

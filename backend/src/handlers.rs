@@ -1982,6 +1982,13 @@ pub async fn set_cell_lock_handler(
             );
         }
         
+        crate::cell_guard::record_lock_set(crate::models::CellGuardLock {
+            rat: forcefrq_type,
+            arfcn,
+            pci,
+        })
+        .await;
+
         (
             StatusCode::OK,
             Json(ApiResponse::success_with_message(
@@ -2032,6 +2039,8 @@ pub async fn set_cell_lock_handler(
             );
         }
         
+        crate::cell_guard::record_unlock().await;
+
         (
             StatusCode::OK,
             Json(ApiResponse::success_with_message(
@@ -2078,6 +2087,7 @@ pub async fn unlock_all_cells_handler(
     }
     
     if errors.is_empty() {
+        crate::cell_guard::record_unlock().await;
         (
             StatusCode::OK,
             Json(ApiResponse::success_with_message(
@@ -2096,6 +2106,36 @@ pub async fn unlock_all_cells_handler(
                 errors.join("; ")
             ))),
         )
+    }
+}
+
+// ============ 小区锁守护 API ============
+
+/// GET /api/cell-lock/guard - 获取小区锁守护设置、状态与最近事件
+pub async fn get_cell_guard_handler() -> impl IntoResponse {
+    let data = crate::cell_guard::status().await;
+    (
+        StatusCode::OK,
+        Json(ApiResponse::success_with_message("Success", data)),
+    )
+}
+
+/// POST /api/cell-lock/guard - 更新小区锁守护设置
+pub async fn update_cell_guard_handler(
+    Json(patch): Json<CellGuardSettingsPatch>,
+) -> impl IntoResponse {
+    match crate::cell_guard::update_settings(patch).await {
+        Ok(data) => (
+            StatusCode::OK,
+            Json(ApiResponse::success_with_message("小区锁守护设置已更新", data)),
+        ),
+        Err(e) => (
+            StatusCode::OK,
+            Json(ApiResponse::<CellGuardStatusResponse>::error(format!(
+                "更新小区锁守护设置失败: {}",
+                e
+            ))),
+        ),
     }
 }
 
